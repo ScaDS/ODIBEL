@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from pyodibel.cli.main import cli
 from pyodibel.datasets.manifest import (
+    DATA_ENV,
+    METADATA_ENV,
     DatasetManifest,
+    payload_dir,
     payload_files,
     read_checksums,
     verify,
@@ -38,12 +42,65 @@ def _dataset(tmp_path: Path) -> Path:
     return root
 
 
-def test_payload_files_skip_meta_dir_and_follow_symlinks(tmp_path: Path):
+def test_payload_files_skip_dot_dirs_and_follow_symlinks(tmp_path: Path):
     root = _dataset(tmp_path)
     external = tmp_path / "external.nt"
     external.write_text("x\n", encoding="utf-8")
     (root / "full.nt").symlink_to(external)
+    hidden = root / ".otherpreo"
+    hidden.mkdir()
+    (hidden / "note.txt").write_text("no\n", encoding="utf-8")
     assert payload_files(root) == ["data.nt", "full.nt", "seeds/seeds.txt"]
+
+
+def test_split_root_reads_payload_from_odibel_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    meta_root = tmp_path / "repo" / "data"
+    store = tmp_path / "store"
+    dataset = meta_root / "example-mini"
+    (dataset / ".odibel").mkdir(parents=True)
+    (dataset / ".odibel" / "dataset.yaml").write_text(MANIFEST, encoding="utf-8")
+    (dataset / "local-only.txt").write_text("not the payload\n", encoding="utf-8")
+    payload = store / "example-mini"
+    payload.mkdir(parents=True)
+    (payload / "data.nt").write_text("<http://ex/s> <http://ex/p> <http://ex/o> .\n", encoding="utf-8")
+    (payload / ".otherpreo").mkdir()
+    (payload / ".otherpreo" / "note.txt").write_text("no\n", encoding="utf-8")
+    monkeypatch.setenv(METADATA_ENV, str(meta_root))
+    monkeypatch.setenv(DATA_ENV, str(store))
+
+    assert payload_dir(dataset) == payload
+    checksums = write_checksums(dataset)
+    assert list(checksums) == ["data.nt"]
+    assert verify(dataset).ok
+
+    (payload / "data.nt").write_text("changed\n", encoding="utf-8")
+    report = verify(dataset)
+    assert report.mismatched == ["data.nt"]
+
+
+def test_directory_outside_metadata_root_keeps_its_payload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    root = _dataset(tmp_path)
+    monkeypatch.setenv(DATA_ENV, str(tmp_path / "store"))
+    assert payload_dir(root) == root
+    checksums = write_checksums(root)
+    assert set(checksums) == {"data.nt", "seeds/seeds.txt"}
+    assert verify(root).ok
+
+
+def test_missing_payload_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    meta_root = tmp_path / "data"
+    dataset = meta_root / "example-mini"
+    (dataset / ".odibel").mkdir(parents=True)
+    (dataset / ".odibel" / "dataset.yaml").write_text(MANIFEST, encoding="utf-8")
+    (dataset / ".odibel" / "files.sha256").write_text("abc  data.nt\n", encoding="utf-8")
+    monkeypatch.setenv(METADATA_ENV, str(meta_root))
+    monkeypatch.setenv(DATA_ENV, str(tmp_path / "missing-store"))
+
+    report = verify(dataset)
+    assert not report.ok
+    assert any(problem.startswith("payload directory not found:") for problem in report.problems)
+    with pytest.raises(FileNotFoundError, match="payload directory not found"):
+        write_checksums(dataset)
 
 
 def test_write_and_verify_checksums(tmp_path: Path):

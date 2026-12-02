@@ -27,7 +27,7 @@ src/pyodibel/           Installed library
 src/main/scala/         DBpedia temporal KG and Wikidata-dump jobs
 src/test/scala/         ScalaTest / sample suites (not run in CI)
 resources/<workflow>/   Dataset generation scripts; not installed as a package
-data/<dataset_id>/      Input and run datasets; only .odibel/ metadata is versioned
+data/<dataset_id>/      Metadata in .odibel/; payload from $ODIBEL_DATA (default: this directory)
 docs/                   Operator and API docs, including this inventory
 studies/experiments/    Local experiments (rdf-part); outside the product surface
 ```
@@ -38,7 +38,7 @@ Extension conventions for new work:
 - A dataset generator that is still a script stays in `resources/<workflow>/` and imports the library. Promote a helper into `src/pyodibel` only when a second workflow calls it.
 - Do not add a second top-level Python package. `resources/kg-corruption` is the exception already on its branch: it has its own `pyproject.toml` and stays outside the `pyodibel` import surface until the benchmark API work (OD-08) asks for it.
 - Public imports that new code should prefer are listed under [Entry points](#entry-points). `pyodibel/__init__.py` re-exports only the experimental `pyodibel.api` interfaces; import everything else from its own module.
-- A dataset that a workflow reads or produces gets a directory `data/<dataset_id>/` with a `.odibel/` folder (see [Datasets](datasets.md)). Payloads stay out of Git.
+- A dataset that a workflow reads or produces gets a directory `data/<dataset_id>/` with a `.odibel/` folder (see [Datasets](datasets.md)). Payloads stay out of Git. Set `ODIBEL_DATA` to read them from a shared directory; the default leaves them in `data/<dataset_id>/`.
 
 ## Entry points
 
@@ -70,7 +70,7 @@ Experimental:
 | `pyodibel.operations.base.entity_spark_ops` | Spark operation subclasses that raise `NotImplementedError` |
 | `pyodibel.operations.rdf.rdf_spark_ops` | Same for RDF Spark operations |
 | `pyodibel.management.systemkg` | Imports without `kgcore` since [#16](https://github.com/ScaDS/ODIBEL/issues/16); `require_kgcore()` raises a clear `ImportError`. `kgcore` is not a project dependency, so the module is unusable until it is installed. |
-| `pyodibel.datasets.manifest`, `pyodibel.datasets.versions` | `.odibel` dataset metadata: manifest validation, payload checksums, and payload versions with a stat cache. Tested (`test_dataset_manifest.py`, `test_dataset_versions.py`); the metadata format is a prototype (version `0.1`). Documented in [Datasets](datasets.md). |
+| `pyodibel.datasets.manifest`, `pyodibel.datasets.versions` | `.odibel` dataset metadata: manifest validation, payload checksums, and payload versions with a stat cache. Payload reads honor `ODIBEL_DATA` for datasets under `ODIBEL_METADATA`. Tested (`test_dataset_manifest.py`, `test_dataset_versions.py`); the metadata format is a prototype (version `0.1`). Documented in [Datasets](datasets.md). |
 | CLI `pyodibel data hash`, `verify` | Write `.odibel/files.sha256`; check manifest keys and payload checksums (`--metadata-only` skips the payload) |
 | CLI `pyodibel data status`, `commit`, `log` | Payload changes since the latest version, record a new version with optional labels, list versions |
 
@@ -124,7 +124,7 @@ Profiling in the library is `operations/sample/distributions.py` (class, propert
 
 ## Datasets (`data/`)
 
-Inputs and validated run outputs are registered under `data/<dataset_id>/`. Git tracks only `.odibel/` (`.gitignore` excludes payloads and `.odibel/cache/`). Each `.odibel/` has a `dataset.yaml` (identity, source or `derived_from` lineage, recipe, contract, limitations) and a `files.sha256`, and optionally `stats.json`, a run `report.md`, and the version files written by `pyodibel data commit` (`versions.yaml`, `versions/<n>.sha256`). Format and commands are documented in [Datasets](datasets.md). The format is a prototype (metadata version `0.1`). Generated KGI-Bench bundle cards stay on `kgi-bench-dbp-subonto`.
+Inputs and validated run outputs are registered under `data/<dataset_id>/`. Git tracks only `.odibel/` (`.gitignore` excludes payloads and `.odibel/cache/`). `ODIBEL_METADATA` (default `data`) is that tree. `ODIBEL_DATA` (default: the same directory) is where the payload files live, so two checkouts can share one store. Each `.odibel/` has a `dataset.yaml` (identity, source or `derived_from` lineage, recipe, contract, limitations) and a `files.sha256`, and optionally `stats.json`, a run `report.md`, and the version files written by `pyodibel data commit` (`versions.yaml`, `versions/<n>.sha256`). Format and commands are documented in [Datasets](datasets.md). The format is a prototype (metadata version `0.1`). Generated KGI-Bench bundle cards stay on `kgi-bench-dbp-subonto`.
 
 | Dataset | Kind | Role |
 | --- | --- | --- |

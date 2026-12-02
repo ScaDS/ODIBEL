@@ -1,16 +1,19 @@
 """
-Dataset metadata kept in a ``.odibel`` directory next to the data.
+Dataset metadata kept in a ``.odibel`` directory.
 
-Layout::
+Default layout, when ``ODIBEL_DATA`` is unset (both roots are ``data``)::
 
-    <dataset>/
+    data/<dataset_id>/
       <payload files>              # not in Git; local copy or symlink
       .odibel/
         dataset.yaml               # identity, lineage, recipe, contract
-        files.sha256               # ``sha256sum`` format, paths relative to <dataset>
+        files.sha256               # ``sha256sum`` format, paths relative to <dataset_id>
         stats.json                 # optional measured statistics
 
-Only ``.odibel/`` is versioned. Payloads are identified by their checksums.
+With ``ODIBEL_DATA`` set, ``.odibel`` stays under ``$ODIBEL_METADATA/<dataset_id>``
+(default ``data/<dataset_id>``) and the payload is read from
+``$ODIBEL_DATA/<dataset_id>``. Checksums stay relative to that dataset id.
+A directory that is not under the metadata root keeps its payload beside ``.odibel``.
 """
 
 from __future__ import annotations
@@ -28,11 +31,52 @@ MANIFEST_FILE = "dataset.yaml"
 CHECKSUM_FILE = "files.sha256"
 STATS_FILE = "stats.json"
 
+METADATA_ENV = "ODIBEL_METADATA"
+DATA_ENV = "ODIBEL_DATA"
+DEFAULT_ROOT = "data"
+
 SCHEMA_VERSION = "0.1"
 REQUIRED_KEYS = ("odibel", "id", "title", "status", "kind", "license")
 STATUSES = ("draft", "published", "deprecated")
 
 _CHUNK = 1 << 20
+
+
+def _env_path(name: str) -> Path | None:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    return Path(raw).expanduser()
+
+
+def metadata_root() -> Path:
+    """Root of ``<dataset_id>/.odibel`` directories. Defaults to ``data``."""
+    return _env_path(METADATA_ENV) or Path(DEFAULT_ROOT)
+
+
+def data_root() -> Path:
+    """Root of ``<dataset_id>/<payload>``. Defaults to :func:`metadata_root`."""
+    return _env_path(DATA_ENV) or metadata_root()
+
+
+def payload_dir(metadata_dir: str | Path) -> Path:
+    """Directory that holds the payload files for a metadata directory.
+
+    ``metadata_dir`` is ``$ODIBEL_METADATA/<dataset_id>`` (default ``data/<dataset_id>``).
+    When ``ODIBEL_DATA`` is set and ``metadata_dir`` is directly under the metadata
+    root, the payload is ``$ODIBEL_DATA/<dataset_id>``. Otherwise the payload is
+    ``metadata_dir`` itself.
+    """
+    metadata_dir = Path(metadata_dir)
+    if _env_path(DATA_ENV) is None:
+        return metadata_dir
+    try:
+        relative = metadata_dir.resolve().relative_to(metadata_root().resolve())
+    except (OSError, ValueError):
+        return metadata_dir
+    if len(relative.parts) != 1:
+        return metadata_dir
+    return data_root() / relative.parts[0]
 
 
 @dataclass
@@ -85,13 +129,16 @@ def sha256_file(path: str | Path) -> str:
 
 
 def payload_files(root: str | Path) -> list[str]:
-    """Relative paths of all payload files, following symlinks, excluding ``.odibel``."""
+    """Relative paths of payload files under ``root``, following symlinks.
+
+    Directories whose names start with ``.`` (``.odibel``, ``.otherpreo``, ...)
+    are omitted at every level.
+    """
     root = Path(root)
     found: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
         rel_dir = Path(dirpath).relative_to(root)
-        if rel_dir == Path("."):
-            dirnames[:] = [d for d in dirnames if d != META_DIR]
         for name in filenames:
             found.append((rel_dir / name).as_posix())
     return sorted(found)
@@ -122,8 +169,16 @@ def write_checksum_file(path: str | Path, checksums: dict[str, str]) -> None:
 
 
 def write_checksums(root: str | Path) -> dict[str, str]:
+    """Hash the payload of ``root`` and write ``.odibel/files.sha256`` there.
+
+    The payload directory is :func:`payload_dir`. Paths in the checksum file
+    stay relative to the dataset id.
+    """
     root = Path(root)
-    checksums = {name: sha256_file(root / name) for name in payload_files(root)}
+    payload = payload_dir(root)
+    if not payload.is_dir():
+        raise FileNotFoundError(f"payload directory not found: {payload}")
+    checksums = {name: sha256_file(payload / name) for name in payload_files(payload)}
     write_checksum_file(root / META_DIR / CHECKSUM_FILE, checksums)
     return checksums
 
@@ -163,11 +218,16 @@ def verify(root: str | Path, *, metadata_only: bool = False) -> VerifyReport:
     if metadata_only:
         return report
 
-    present = set(payload_files(root))
+    payload = payload_dir(root)
+    if not payload.is_dir():
+        report.problems.append(f"payload directory not found: {payload}")
+        return report
+
+    present = set(payload_files(payload))
     for name, digest in expected.items():
         if name not in present:
             report.missing.append(name)
-        elif sha256_file(root / name) != digest:
+        elif sha256_file(payload / name) != digest:
             report.mismatched.append(name)
     report.unlisted = sorted(present - set(expected))
     return report

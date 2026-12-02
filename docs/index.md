@@ -25,7 +25,7 @@ Version 0.1.0 is an alpha. The [inventory](inventory.md) is the map of what is s
 src/pyodibel/     Python library
 src/main/scala/   Scala/Spark jobs
 resources/        generation workflows
-data/             registered datasets (.odibel/ metadata only)
+data/             registered datasets (.odibel/ in Git; payload from $ODIBEL_DATA, default: data/)
 docs/             this site
 ```
 

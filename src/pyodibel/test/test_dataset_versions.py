@@ -10,7 +10,7 @@ import pytest
 from click.testing import CliRunner
 
 from pyodibel.cli.main import cli
-from pyodibel.datasets.manifest import read_checksums, verify, write_checksums
+from pyodibel.datasets.manifest import DATA_ENV, METADATA_ENV, read_checksums, verify, write_checksums
 from pyodibel.datasets.versions import VersionHistory, commit, status
 
 MANIFEST = """\
@@ -113,6 +113,30 @@ def test_commit_rejects_reserved_labels(tmp_path: Path):
         with pytest.raises(ValueError, match="invalid label"):
             commit(root, "x", labels=(label,))
     assert VersionHistory.load(root).versions == []
+
+
+def test_status_and_commit_read_odibel_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    meta_root = tmp_path / "repo" / "data"
+    store = tmp_path / "store"
+    dataset = meta_root / "example-mini"
+    (dataset / ".odibel").mkdir(parents=True)
+    (dataset / ".odibel" / "dataset.yaml").write_text(MANIFEST, encoding="utf-8")
+    payload = store / "example-mini"
+    payload.mkdir(parents=True)
+    (payload / "data.nt").write_text("<http://ex/s> <http://ex/p> <http://ex/o> .\n", encoding="utf-8")
+    _age(payload)
+    monkeypatch.setenv(METADATA_ENV, str(meta_root))
+    monkeypatch.setenv(DATA_ENV, str(store))
+
+    report = status(dataset)
+    assert report.changes.added == ["data.nt"]
+    entry = commit(dataset, "from the store")
+    assert entry["version"] == 1
+    assert entry["files"] == 1
+    assert verify(dataset).ok
+    assert (dataset / ".odibel" / "files.sha256").is_file()
+    assert not (payload / ".odibel").exists()
+    assert not status(dataset).changes
 
 
 def test_cli_status_commit_log(tmp_path: Path):

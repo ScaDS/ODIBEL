@@ -1,15 +1,66 @@
 # Datasets
 
-Input datasets for the workflows under `resources/` live in `data/<dataset_id>/`. Each dataset directory has a `.odibel/` folder with its metadata. Only `.odibel/` is versioned in Git; payloads stay local (copies or symlinks to shared storage) and are identified by their checksums.
+Input datasets for the workflows under `resources/` are registered as `data/<dataset_id>/`. Each dataset has a `.odibel/` folder with its metadata. Only `.odibel/` is versioned in Git. Payload files are identified by their checksums and live in the data root, which by default is the same directory.
 
 This is a prototype (metadata version `0.1`). Generated KGI-Bench bundles have their own cards and registry on the `kgi-bench-dbp-subonto` branch (`pyodibel.datasets.kgi_provenance`); an input dataset is referenced there by `id` and `sha256`.
+
+## Roots
+
+Two environment variables name the two halves of a dataset. Relative values are resolved from the working directory.
+
+| Variable | Default | Holds |
+| --- | --- | --- |
+| `ODIBEL_METADATA` | `data` | `<dataset_id>/.odibel/` |
+| `ODIBEL_DATA` | the metadata root (`data` when both are unset) | `<dataset_id>/` payload files |
+
+The dataset id, which is the directory name, joins the two roots. Paths inside `files.sha256` stay relative to that id.
+
+With both variables unset, metadata and payload share one directory and the commands behave as before:
+
+```text
+data/<dataset_id>/
+  selected.nt.bz2
+  .odibel/
+    dataset.yaml
+    files.sha256
+```
+
+Set `ODIBEL_DATA` to read the bytes from a shared store and leave `.odibel` in the checkout. A fresh clone has the metadata half already.
+
+```text
+ODIBEL_METADATA=data
+ODIBEL_DATA=/home/marvin/datasets
+
+data/dbpedia-2022.12.01-selected/.odibel/...
+/home/marvin/datasets/dbpedia-2022.12.01-selected/selected.nt.bz2
+```
+
+Another project can use the same `ODIBEL_DATA` and keep its own metadata directory (for example `<id>/.otherpreo/`) in its own repository. The shared directory is the payload. Dot-directories there, including `.odibel` and `.otherpreo`, are not part of the checksum.
+
+`pyodibel data hash`, `verify`, `status`, and `commit` take the metadata directory (`data/<dataset_id>`). They read and write `.odibel` there. When `ODIBEL_DATA` is set and that directory is directly under `ODIBEL_METADATA`, they hash `$ODIBEL_DATA/<dataset_id>`. A dataset directory outside the metadata root, such as a generator output path passed straight to `write_checksums`, keeps its payload beside `.odibel`.
+
+Shell workflows use the same variables. Unset, both prefixes are `data`:
+
+```bash
+"${ODIBEL_DATA:-data}/<dataset_id>/selected.nt.bz2"          # payload
+"${ODIBEL_METADATA:-data}/<dataset_id>/.odibel/report.md"    # metadata
+```
+
+`sha256sum -c` runs with its working directory at the payload directory:
+
+```bash
+cd "${ODIBEL_DATA:-data}/<dataset_id>"
+sha256sum -c "${ODIBEL_METADATA:-data}/<dataset_id>/.odibel/files.sha256"
+```
+
+Symlinks inside the payload directory are followed.
 
 ## Layout
 
 ```text
 data/
   dbpedia-2022.12.01-selected/
-    selected.nt.bz2 -> /data/datasets/dbpedia/dbpedia_20221201/selected.nt.bz2
+    selected.nt.bz2
     .odibel/
       dataset.yaml
       files.sha256
@@ -21,6 +72,8 @@ data/
     .odibel/
       ...
 ```
+
+When `ODIBEL_DATA` points elsewhere, the payload files in this tree are absent and the same relative paths exist under `$ODIBEL_DATA/<dataset_id>/`. A payload file may itself be a symlink to shared storage.
 
 | File | Content |
 | --- | --- |
@@ -55,7 +108,7 @@ uv run pyodibel data verify data/<dataset_id> ...         # manifest keys and pa
 uv run pyodibel data verify --metadata-only data/*/       # without the payloads
 ```
 
-`files.sha256` also works with `sha256sum -c` from inside the dataset directory.
+`files.sha256` also works with `sha256sum -c` run from the payload directory, as shown under [Roots](#roots).
 
 ## Versions
 

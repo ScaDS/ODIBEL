@@ -29,6 +29,7 @@ from pyodibel.datasets.manifest import (
     CHECKSUM_FILE,
     META_DIR,
     SCHEMA_VERSION,
+    payload_dir,
     payload_files,
     read_checksums,
     sha256_file,
@@ -71,9 +72,13 @@ def current_checksums(root: str | Path, *, checksum: bool = False) -> tuple[dict
     """
     sha256 per payload file, using the stat cache unless ``checksum``.
 
+    Files are read from :func:`payload_dir`; the stat cache stays under ``root``.
     Returns ``(checksums, sizes, hashed)`` where ``hashed`` counts files read in full.
     """
     root = Path(root)
+    payload = payload_dir(root)
+    if not payload.is_dir():
+        raise FileNotFoundError(f"payload directory not found: {payload}")
     cache = _load_cache(root)
     trusted_before = int(cache.get("written_ns", 0)) - RACY_WINDOW_NS
     cached = cache["files"]
@@ -82,8 +87,9 @@ def current_checksums(root: str | Path, *, checksum: bool = False) -> tuple[dict
     sizes: dict[str, int] = {}
     entries: dict[str, dict[str, int | str]] = {}
     hashed = 0
-    for name in payload_files(root):
-        st = os.stat(root / name)
+    for name in payload_files(payload):
+        path = payload / name
+        st = os.stat(path)
         entry = cached.get(name)
         if (
             not checksum
@@ -95,7 +101,7 @@ def current_checksums(root: str | Path, *, checksum: bool = False) -> tuple[dict
         ):
             digest = str(entry["sha256"])
         else:
-            digest = sha256_file(root / name)
+            digest = sha256_file(path)
             hashed += 1
         checksums[name] = digest
         sizes[name] = st.st_size
