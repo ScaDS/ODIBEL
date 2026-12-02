@@ -1,0 +1,15 @@
+odibel: '0.1'
+labels:
+  stable: 1
+versions:
+- version: 1
+  parent: null
+  created: '2026-12-01T00:04:19+01:00'
+  message: Snapshot of MovieKG acquisition inputs and ontologies.
+  sha256: ca0d438ab6a5158ed02c6463691a8d87c92f5bf9e10461fff91dd0a60a0ed4ea
+  files: 81089
+  bytes: 4058819044
+  changes:
+    added: 81089
+    removed: 0
+    modified: 0
