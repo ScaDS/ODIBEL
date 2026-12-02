@@ -191,6 +191,18 @@ wheels = [
 ]
 
 [[package]]
+name = "kgcore"
+version = "0.1.0"
+source = { git = "https://github.com/Vehnem/kgcore.git#62aad8b1937fe613f4b28372d142961fbfe78547" }
+dependencies = [
+    { name = "click", marker = "python_full_version >= '3.12'" },
+    { name = "pydantic", marker = "python_full_version >= '3.12'" },
+    { name = "pytest", marker = "python_full_version >= '3.12'" },
+    { name = "python-dotenv", marker = "python_full_version >= '3.12'" },
+    { name = "rdflib", marker = "python_full_version >= '3.12'" },
+]
+
+[[package]]
 name = "markdown"
 version = "3.10.2"
 source = { registry = "https://pypi.org/simple" }
@@ -703,6 +715,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "kgcore", marker = "python_full_version >= '3.12'" },
     { name = "networkx", version = "3.4.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pydantic" },
@@ -732,6 +745,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.8" },
+    { name = "kgcore", marker = "python_full_version >= '3.12'", git = "https://github.com/Vehnem/kgcore.git" },
     { name = "mkdocs", marker = "extra == 'docs'", specifier = ">=1.6" },
     { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.5" },
     { name = "networkx", specifier = ">=3.1" },

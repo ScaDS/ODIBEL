@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import os
 import json
 import shutil
 import tempfile
 import hashlib
 import logging
+import argparse
 from pathlib import Path
 from typing import Mapping
 
@@ -11,23 +14,6 @@ from dotenv import load_dotenv
 from tqdm import tqdm
 
 from rdflib import Graph, RDF, RDFS, OWL, SKOS
-
-from pyodibel.rdf_ops.construct import (
-    DirectMappingType,
-    construct_graph_from_root_uris,
-    hash_uri,
-)
-from pyodibel.rdf_ops.filehashstore import FileHashStore2
-# from pyodibel.rdf_ops.extract import extract_subgraph_recursive
-from pyodibel.rdf_ops.inference import enrich_type_information
-from pyodibel.rdf_ops.replacer import (
-    replace_to_namespace,
-    __load_match_clusters_from_Ontology,
-    replace_namespace,
-    replace_with_func_on_namespace,
-)
-
-from pyodibel.rdf_ops.utils import build_recursive_json
 
 from pyodibel.datasets.mp_mf.multipart_multisource import (
     Dataset,
@@ -38,44 +24,70 @@ from pyodibel.datasets.mp_mf.multipart_multisource import (
     SourceType,
 )
 from pyodibel.datasets.mp_mf.overlap_util import build_exact_subsets
+from pyodibel.operations.rdf.construct import (
+    DirectMappingType,
+    construct_graph_from_root_uris,
+)
+from pyodibel.operations.rdf.filehashstore import FileHashStore2, hash_uri
+from pyodibel.operations.rdf.inference import enrich_type_information
+from pyodibel.operations.rdf.json_export import build_recursive_json
+from pyodibel.operations.rdf.replacer import (
+    load_match_clusters_from_ontology as __load_match_clusters_from_Ontology,
+    replace_namespace,
+    replace_to_namespace,
+    replace_with_func_on_namespace,
+)
 
-from kgcore.model.ontology import OntologyUtil
+try:
+    from kgcore.api.ontology import OntologyUtil
+except ImportError:  # kgcore requires Python 3.12 and is skipped on older interpreters
+    OntologyUtil = None  # type: ignore[misc, assignment]
+
+
+def _need_ontology() -> None:
+    if OntologyUtil is None:
+        raise RuntimeError(
+            "Reference, seed, RDF and JSON generation need kgcore.api.ontology.OntologyUtil. "
+            "kgcore is a project dependency on Python 3.12. Text splits do not need it."
+        )
+
 
 # ================================================
 # Configuration
 # ================================================
 
-load_dotenv()
-DATASET_SELECT=os.getenv("DATASET_SELECT", "not set")
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
-if DATASET_SELECT == "small":
-    BUNDLE_DIR = Path("/home/marvin/project/data/final/film_100")
-    ENTITY_LIST_PATH = Path("/home/marvin/project/data/work/selection_100_dbpedia_film")
-    ACQ_DIR = Path("/home/marvin/project/data/work/")
-    NUM_SUBSETS = 4
-    OVERLAP_RATIO = 0.04
-    SUBSET_SIZE = 25
-elif DATASET_SELECT == "medium":
-    BUNDLE_DIR = Path("/home/marvin/project/data/final/film_1k")
-    ENTITY_LIST_PATH = Path("/home/marvin/project/data/work/selection_1k_dbpedia_film")
-    ACQ_DIR = Path("/home/marvin/project/data/work/")
-    NUM_SUBSETS = 4
-    OVERLAP_RATIO = 0.04
-    SUBSET_SIZE = 250
-elif DATASET_SELECT == "large":
-    BUNDLE_DIR = Path("/home/marvin/project/data/final/film_10k")
-    ENTITY_LIST_PATH = Path("/home/marvin/project/data/work/selection_10k_dbpedia_film")
-    ACQ_DIR = Path("/home/marvin/project/data/work/")
-    NUM_SUBSETS = 4
-    OVERLAP_RATIO = 0.04
-    SUBSET_SIZE = 2500
-else:
-    raise ValueError(f"Invalid dataset select: {DATASET_SELECT}")
+INPUTS = Path(os.getenv("MOVIEKG_INPUTS", "data/moviekg-generation-inputs"))
+NUM_SUBSETS = 4
+OVERLAP_RATIO = 0.04
+SIZES = {
+    "small": {"selection": "selections/film_100.txt", "subset_size": 25},
+    "medium": {"selection": "selections/film_1k.txt", "subset_size": 250},
+    "large": {"selection": "selections/film_10k.txt", "subset_size": 2500},
+}
 
-opt_ontology_path = os.getenv("ONTOLOGY_PATH")
-if opt_ontology_path is None:
-    raise ValueError("ONTOLOGY_PATH is not set")
-ontology_path: Path = Path(opt_ontology_path)
+DATASET_SELECT = os.getenv("DATASET_SELECT", "small")
+ENTITY_LIST_PATH: Path
+ACQ_DIR: Path
+BUNDLE_DIR: Path
+SUBSET_SIZE: int
+ontology_path: Path
+
+
+def apply_select(select: str | None = None) -> str:
+    """Point the generator at data/moviekg-generation-inputs for one size."""
+    global DATASET_SELECT, ENTITY_LIST_PATH, ACQ_DIR, BUNDLE_DIR, SUBSET_SIZE, ontology_path
+    DATASET_SELECT = select or os.getenv("DATASET_SELECT", "small")
+    if DATASET_SELECT not in SIZES:
+        raise ValueError(f"Invalid dataset select: {DATASET_SELECT}")
+    spec = SIZES[DATASET_SELECT]
+    ENTITY_LIST_PATH = INPUTS / spec["selection"]
+    SUBSET_SIZE = int(spec["subset_size"])
+    ACQ_DIR = INPUTS
+    ontology_path = Path(os.getenv("ONTOLOGY_PATH", INPUTS / "ontology" / "movie-ontology.ttl"))
+    BUNDLE_DIR = Path(os.getenv("BUNDLE_DIR", f"tmp/moviekg/{DATASET_SELECT}"))
+    return DATASET_SELECT
 
 def setup_logging(log_file='pyodibel.log', level=logging.INFO):
     # Get the root logger
@@ -199,6 +211,7 @@ DBOnto_DIRECT_MAPPINGS = {
 #     return predicates
 
 def generate_rdf(entity_list, input_store: FileHashStore2, output_dir, mappings, ns_mapping: dict[str, str] = {}):
+    _need_ontology()
 
     def __generat_hashed_shade(uri: str) -> str:
         return "http://kg.org/resource/" + hashlib.md5(uri.encode()).hexdigest()
@@ -244,6 +257,7 @@ def generate_overlap_xyz(entity_list_path, num_subsets, overlap_ratio, subset_si
 # Bundle functions
 # ================================================
 def bundle_text_source(bundle: SourceBundle, entity_selection, entity_acq_dir):
+    _need_ontology()
 
     output_dir = bundle.data.dir.as_posix()
     missing_files = []
@@ -277,6 +291,7 @@ def bundle_text_source(bundle: SourceBundle, entity_selection, entity_acq_dir):
 
 
 def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, split_id):
+    _need_ontology()
 
     generate_rdf(
         entity_selection, 
@@ -303,6 +318,7 @@ def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, spl
     # bundle.meta.set_entities([EntitiesRow(entity_id=uri, entity_label=uri, entity_type=entities_with_types[uri], dataset="dataset") for uri in entities_with_types])
 
 def bundle_json_source(bundle: KGBundle, entity_selection, entity_acq_dir):
+    _need_ontology()
     missing_files = []
     empty_files = []
     verfied_uris = []
@@ -344,6 +360,7 @@ def bundle_json_source(bundle: KGBundle, entity_selection, entity_acq_dir):
     bundle.meta.set_links([LinksRow(doc_id=hash+".json", entity_id=uri, entity_type="http://kg.org/ontology/Film", dataset="dataset") for uri, hash in verfied_uris])
 
 def bundle_reference(bundle: KGBundle, entity_selection, input_store: FileHashStore2, split_id):
+    _need_ontology()
 
     combined_mappings = DBOnto_DIRECT_MAPPINGS.copy()
     # combined_mappings.update(DBProp_DIRECT_MAPPINGS)
@@ -380,7 +397,8 @@ def bundle_reference(bundle: KGBundle, entity_selection, input_store: FileHashSt
 
 
 def bundle_seed(bundle: KGBundle, entity_selection, input_store):
-    
+    _need_ontology()
+
     generate_rdf(entity_selection, input_store, bundle.data.dir.as_posix(), DBOnto_DIRECT_MAPPINGS)
 
     graph = Graph()
@@ -405,6 +423,8 @@ def bundle_seed(bundle: KGBundle, entity_selection, input_store):
 # ================================================
 
 def test_generate_inc_movie_kgb():
+    _need_ontology()
+    apply_select()
 
     def generate_split_bundles(subset, idx, ds, entity_acq_dir):
         split = ds.splits[f"split_{idx}"]
@@ -460,6 +480,8 @@ def test_generate_inc_movie_kgb():
 
 
 def test_convert_to_json():
+    _need_ontology()
+    apply_select()
 
     def read_uri_list_file(file_path):
         with open(file_path, "r") as f:
@@ -654,3 +676,103 @@ def test_convert_to_json():
 #             f.write(f"{match.left_dataset}\t{match.left_id}\t{match.right_dataset}\t{match.right_id}\n")
 
 #     print(overlap_ratios)
+
+
+def reproduce_text_bundle(output_dir: Path, select: str | None = None, compare_dir: Path | None = None) -> dict:
+    """Write split indexes and text sources from the registered acquisition snapshot.
+
+    Compares entity sets and text bytes to a published bundle when ``compare_dir``
+    is set. Does not write reference, seed, RDF or JSON.
+    """
+    apply_select(select)
+    output_dir = Path(output_dir)
+    if output_dir.exists():
+        raise FileExistsError(f"output already exists: {output_dir}")
+
+    uris = [line.strip() for line in ENTITY_LIST_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    subsets = build_exact_subsets(uris, NUM_SUBSETS, OVERLAP_RATIO, SUBSET_SIZE)
+    output_dir.mkdir(parents=True)
+    (output_dir / "entities").mkdir()
+    (output_dir / "entities" / "master_entities.csv").write_text(
+        "entity_id\n" + "\n".join(uris) + "\n", encoding="utf-8"
+    )
+    shutil.copy(ontology_path, output_dir / "ontology.ttl")
+
+    report: dict = {"select": DATASET_SELECT, "selection": str(ENTITY_LIST_PATH), "splits": []}
+    for idx, subset in enumerate(subsets):
+        split = output_dir / f"split_{idx}"
+        text_dir = split / "sources" / "text" / "data"
+        (split / "index").mkdir(parents=True)
+        text_dir.mkdir(parents=True)
+        (split / "index" / "entities.csv").write_text(
+            "entity_id\n" + "\n".join(subset) + "\n", encoding="utf-8"
+        )
+        missing: list[str] = []
+        empty: list[str] = []
+        copied = 0
+        for uri in subset:
+            name = hash_uri(uri) + ".txt"
+            src = ACQ_DIR / "text" / name
+            if not src.exists():
+                missing.append(uri)
+                continue
+            if src.stat().st_size == 0:
+                empty.append(uri)
+                continue
+            shutil.copy(src, text_dir / name)
+            copied += 1
+        entry: dict = {
+            "split": idx,
+            "entities": len(subset),
+            "text": copied,
+            "missing": len(missing),
+            "empty": len(empty),
+        }
+        if compare_dir is not None:
+            published = {
+                line.strip()
+                for line in (compare_dir / f"split_{idx}" / "index" / "entities.csv")
+                .read_text(encoding="utf-8")
+                .splitlines()[1:]
+                if line.strip()
+            }
+            entry["index_equal"] = published == set(subset)
+            pub_text = compare_dir / f"split_{idx}" / "sources" / "text" / "data"
+            pub_files = {path.name for path in pub_text.glob("*.txt")}
+            got_files = {path.name for path in text_dir.glob("*.txt")}
+            entry["text_names_equal"] = pub_files == got_files
+            mismatches = 0
+            for name in pub_files & got_files:
+                if (pub_text / name).read_bytes() != (text_dir / name).read_bytes():
+                    mismatches += 1
+            entry["text_byte_mismatches"] = mismatches
+        report["splits"].append(entry)
+        print(
+            f"split_{idx}: {entry['entities']} entities, {copied} text files, "
+            f"{len(missing)} missing"
+            + (
+                f", index_equal={entry['index_equal']}, text_bytes_mismatch={entry['text_byte_mismatches']}"
+                if compare_dir is not None
+                else ""
+            )
+        )
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Rebuild MovieKG text splits from the registered inputs.")
+    parser.add_argument("--select", choices=tuple(SIZES), default=os.getenv("DATASET_SELECT", "small"))
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--compare", type=Path, default=None, help="Published bundle to compare indexes and text bytes.")
+    args = parser.parse_args()
+    report = reproduce_text_bundle(args.output, args.select, args.compare)
+    ok = all(
+        split.get("index_equal", True) and split.get("text_names_equal", True) and split.get("text_byte_mismatches", 0) == 0
+        for split in report["splits"]
+    )
+    if args.compare is not None and not ok:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@ from rdflib.namespace import RDFS, SKOS
 from pyodibel.operations.rdf.cluster import MatchCluster
 
 if TYPE_CHECKING:
-    from kgcore.model.ontology import Ontology
+    from kgcore.api.ontology import Ontology
 
 
 def hashed_resource_uri(uri: str, resource_namespace: str = "http://kg.org/resource/") -> str:

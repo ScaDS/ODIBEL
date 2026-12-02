@@ -119,5 +119,7 @@ data/*
 data/*/*
 !data/*/.odibel/
 data/*/.odibel/cache/
+# Local Zenodo 1.2.0 extract used for the MovieKG comparison. Not a registered dataset.
+data/moviekg-v1.2.0/
 site/
 build/

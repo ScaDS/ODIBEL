@@ -14,7 +14,7 @@ Version 0.1.0 is an alpha. The [inventory](inventory.md) is the map of what is s
 ## Experimental
 
 - Abstract interfaces in `pyodibel.api`, plus schema matching and entity fusion
-- Movie multi-source KG (`resources/movie-multi-source-kg/`), tracked separately in issues #11–#14
+- Movie multi-source KG (`resources/movie-multi-source-kg/`). Text splits can be rebuilt; the runbook is [MovieKG](moviekg.md). Issues #11–#14.
 - DBpedia multi-source class selection, KGFlex fetch scripts, and the Scala DBpedia temporal KG pipeline
 - Gradoop/FAMER import (`GradoopSource`)
 - [Dataset metadata](datasets.md) under `data/<dataset_id>/.odibel/` and the `pyodibel data` commands

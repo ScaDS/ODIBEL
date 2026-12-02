@@ -1,6 +1,19 @@
 
 # A multi source benchmark dataset for a movie KG
 
+Inputs are registered as `data/moviekg-generation-inputs` (`pyodibel data verify`). `generate.py` reads that snapshot.
+
+```bash
+uv run python resources/movie-multi-source-kg/generate.py \
+  --select small \
+  --output tmp/moviekg/film_100 \
+  --compare data/moviekg-v1.2.0/film_100
+```
+
+That rebuilds the four split indexes and the text sources from `data/moviekg-generation-inputs` and compares them to a local Zenodo 1.2.0 extract. The extract is only read, and `data/moviekg-v1.2.0` is gitignored. Reference, seed, RDF and JSON use `pyodibel.operations.rdf` and `kgcore.api.ontology.OntologyUtil` (a dependency on Python 3.12).
+
+`compare_release.py` repeats that text check for every size and compares the published `film_100` graphs (counts, triple-set equality, entity hashes). Operator notes: `docs/moviekg.md`. Reproduction results: `docs/moviekg-reproduction.md`.
+
 # Sources
 
 * JSON

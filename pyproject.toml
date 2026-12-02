@@ -22,6 +22,8 @@ dependencies = [
     "networkx>=3.1",
     "python-dotenv",
     "rocksdict>=0.3.29",
+    # kgcore itself requires Python 3.12. On 3.10 and 3.11 the marker skips it.
+    "kgcore @ git+https://github.com/Vehnem/kgcore.git ; python_version >= '3.12'",
 ]
 
 [project.optional-dependencies]

@@ -69,7 +69,7 @@ Experimental:
 | `pyodibel.operations.gradoop` | Legacy reader, cluster, and NetworkX graph helpers used by `GradoopSource` |
 | `pyodibel.operations.base.entity_spark_ops` | Spark operation subclasses that raise `NotImplementedError` |
 | `pyodibel.operations.rdf.rdf_spark_ops` | Same for RDF Spark operations |
-| `pyodibel.management.systemkg` | Imports without `kgcore` since [#16](https://github.com/ScaDS/ODIBEL/issues/16); `require_kgcore()` raises a clear `ImportError`. `kgcore` is not a project dependency, so the module is unusable until it is installed. |
+| `pyodibel.management.systemkg` | Imports without `kgcore` when that package is absent; `require_kgcore()` raises `ImportError`. `kgcore` is a dependency on Python 3.12 (`kgcore @ git+https://github.com/Vehnem/kgcore.git`) and is skipped on 3.10 and 3.11. |
 | `pyodibel.datasets.manifest`, `pyodibel.datasets.versions` | `.odibel` dataset metadata: manifest validation, payload checksums, and payload versions with a stat cache. Payload reads honor `ODIBEL_DATA` for datasets under `ODIBEL_METADATA`. Tested (`test_dataset_manifest.py`, `test_dataset_versions.py`); the metadata format is a prototype (version `0.1`). Documented in [Datasets](datasets.md). |
 | CLI `pyodibel data hash`, `verify` | Write `.odibel/files.sha256`; check manifest keys and payload checksums (`--metadata-only` skips the payload) |
 | CLI `pyodibel data status`, `commit`, `log` | Payload changes since the latest version, record a new version with optional labels, list versions |
@@ -94,7 +94,7 @@ Since [#16](https://github.com/ScaDS/ODIBEL/issues/16), `WikidataDumpSource`, `L
 | `cache/` | supported | `test_http_cache.py`, crawl tests | Requires `rocksdict`. |
 | `management/spark_mgr.py` | supported | `test_spark_mgr.py` | An explicit master is applied only when no `SparkContext` exists. An existing context is left alone. |
 | `management/clusters.py` | supported | `test_management_clusters.py` | In-memory manager. Abstract methods on the base class are empty. |
-| `management/systemkg.py` | experimental | `test_imports.py` (import without `kgcore`) | Importable; functions need the external `kgcore` and call `require_kgcore()`. |
+| `management/systemkg.py` | experimental | `test_imports.py` (import without `kgcore`) | Importable. `require_kgcore()` needs `kgcore`, a dependency on Python 3.12. |
 | `benchmark/entity_resolution/` | supported | `test_benchmark_entity_resolution.py`, `test_benchmark_evaluation.py` | Package `__init__.py` does not re-export the classes. |
 | `benchmark/schema_matching/`, `benchmark/entity_fusion/` | experimental | none | Parallel to entity resolution, unfinished builders. |
 | `datasets/mp_mf/overlap_util.py` | supported | `test_overlap_util.py` | Used by text2kgbench splits. |
@@ -111,7 +111,7 @@ Profiling in the library is `operations/sample/distributions.py` (class, propert
 | --- | --- | --- |
 | `text2kgbench/` | supported | KGI-Bench domain sets from a DBpedia NT dump and a Text2KGBench ontology: `generate_refac.py`, `subgraph.py`, `splits.py`, `sources.py`, plus `crawl.py` and `sampling.py`. Operator doc: [KGI-Bench data](kgi_data.md). Tests call `crawl.py`. `align_ontologies.py` links Text2KGBench concepts and relations to `dbo:` by name (`text2kgbench-v1-dbo`). `validate_run.py` recomputes each step of a run ([#21](https://github.com/ScaDS/ODIBEL/issues/21)). |
 | `dbpedia-slice/` | experimental | `slice.sh`: seeded, entity-closed N-Triples slice of a DBpedia dump with an optional literal language filter. Writes the `.odibel/` folder of the minidump it produces. |
-| `movie-multi-source-kg/` | experimental | Movie KG notes, `generate.py`, `evaluate.py`, `movie.conf`. Reproduction and reference checks are [#11](https://github.com/ScaDS/ODIBEL/issues/11)–[#14](https://github.com/ScaDS/ODIBEL/issues/14). |
+| `movie-multi-source-kg/` | experimental | Movie KG notes, `generate.py`, `evaluate.py`, `movie.conf`. Text splits are rebuilt and compared with Zenodo 1.2.0 in [MovieKG](moviekg.md) ([#12](https://github.com/ScaDS/ODIBEL/issues/12)). Graph construction is `pyodibel.operations.rdf` plus `kgcore` on Python 3.12. Reference audit and entailment stay on [#13](https://github.com/ScaDS/ODIBEL/issues/13) and [#14](https://github.com/ScaDS/ODIBEL/issues/14). |
 | `dbpedia-multi-source-kg/` | experimental | DBpedia ontology class-to-subdomain classifier (`src/multi_source_kg/`). Own README. LLM mode needs an OpenAI-compatible key. `generate.py` passes `ont_path` (`ONTOLOGY_PATH`, otherwise the old DBpedia snapshot URL). It ran end to end on the English minidump ([#20](https://github.com/ScaDS/ODIBEL/issues/20)); `validate_run.py` checks a run. This script is the multi-source subgraph generator, not the DBpedia temporal Scala pipeline. |
 | `dbpedia-temporal/` | experimental | Temporal KG model note and Python plot scripts. Generation itself is the Scala pipeline under `src/main/scala/.../wikitext`. `python/dbpedia-tkg/plots/plot_snap_overtime.py` is the plot for the `SnapshotEval` `yearlyTripleDiffStats` output, together with the per-snapshot summaries. Input paths are hard-coded. |
 | `kgflex-eval/` | experimental | DBpedia fetch scripts for KGFlex-style film/person/company extracts. README still has open TODOs. |
@@ -135,8 +135,9 @@ Inputs and validated run outputs are registered under `data/<dataset_id>/`. Git 
 | `text2kgbench-v1-dbo` | ontology-turtle | Text2KGBench ontologies linked to `dbo:` by `align_ontologies.py` |
 | `dbpedia-2022.12.01-multisource-politics-mini-en-s42` | run-output | [#20](https://github.com/ScaDS/ODIBEL/issues/20) validation run, with `report.md` |
 | `text2kgbench-ont13-food-mini-en-s42` | run-output | [#21](https://github.com/ScaDS/ODIBEL/issues/21) validation run, with `report.md` |
+| `moviekg-generation-inputs` | generation-inputs | [#11](https://github.com/ScaDS/ODIBEL/issues/11) MovieKG acquisition snapshot, selections and both ontologies. Payload is local; version 1 is the copy made on 2026-11-30 |
 
-All entries are `status: draft`. Versions cover payload file lists only; older payloads are not stored. `pyodibel data verify --metadata-only data/*/.odibel/..` checks every registered manifest without the payloads; all seven pass. The glob skips unregistered local folders such as `data/dbpedia/`.
+All entries are `status: draft`. Versions cover payload file lists only; older payloads are not stored. `pyodibel data verify --metadata-only data/*/.odibel/..` checks every registered manifest without the payloads; all eight pass. The glob skips unregistered local folders such as `data/dbpedia/`. `data/moviekg-v1.2.0/` is a gitignored Zenodo extract used only for the [#12](https://github.com/ScaDS/ODIBEL/issues/12) comparison and has no manifest.
 
 ## Open branches
 
@@ -154,12 +155,12 @@ Merged history that already settled structure: #1 TKG evaluation, #2 and #6 clea
 
 ## Tests, packaging, and docs
 
-Python tests live in `src/pyodibel/test/` (17 modules plus `conftest.py`). `pytest` is an optional extra (`test`), together with `pytest-mock`. Markers are registered in `pytest.ini` with `--strict-markers`: `network` (opt-in) and `spark` (starts a local JVM, needs Java 17). `conftest.py` rejects a test that uses the `spark` fixture without the `spark` marker. Spark fixtures fail instead of skipping when Spark cannot start ([#18](https://github.com/ScaDS/ODIBEL/issues/18)).
+Python tests live in `src/pyodibel/test/` (19 modules plus `conftest.py`). `pytest` is an optional extra (`test`), together with `pytest-mock`. Markers are registered in `pytest.ini` with `--strict-markers`: `network` (opt-in) and `spark` (starts a local JVM, needs Java 17). `conftest.py` rejects a test that uses the `spark` fixture without the `spark` marker. Spark fixtures fail instead of skipping when Spark cannot start ([#18](https://github.com/ScaDS/ODIBEL/issues/18)).
 
 Packaging:
 
 - `requires-python` is `>=3.10,<3.13`. Console script: `pyodibel = pyodibel.cli.main:cli`.
-- Runtime dependencies that the tree imports: `pydantic`, `requests`, `rdflib`, `click`, `tqdm`, `pyspark`, `networkx`, `pyyaml`, `rocksdict`. `python-dotenv` is imported by the generators under `resources/`.
+- Runtime dependencies that the tree imports: `pydantic`, `requests`, `rdflib`, `click`, `tqdm`, `pyspark`, `networkx`, `pyyaml`, `rocksdict`. `python-dotenv` is imported by the generators under `resources/`. `kgcore` (`git+https://github.com/Vehnem/kgcore.git`) is installed on Python 3.12 and skipped on 3.10 and 3.11, because that package requires 3.12.
 - `SQLAlchemy` was declared and unused; removed in [#17](https://github.com/ScaDS/ODIBEL/issues/17).
 - `pandas` is the `examples` extra, used only by `resources/examples/entity_resolution_benchset.py`.
 - `uv.lock` installs PySpark 4.1.2. `pom.xml` pins Spark 3.5.1 for the Scala jobs. They stay separate runtimes: the Python code starts its own session and does not load the Scala jar. The pin `pyspark>=3.5.7` is unchanged; the non-network suite passes on PySpark 3.5.7 and 4.1.2 with Java 17 (see [Final test results](#final-test-results)). PySpark 4 needs Java 17 or newer.
@@ -173,6 +174,7 @@ Docs:
 | --- | --- |
 | `README.md` | Aligned in this branch with the layout and the supported entry points. |
 | `docs/kgi_data.md` | Supported operator doc for the text2kgbench RDF path. |
+| `docs/moviekg.md` | Experimental operator doc for the MovieKG text rebuild and the Zenodo 1.2.0 comparison ([#12](https://github.com/ScaDS/ODIBEL/issues/12)). |
 | `docs/rdf2.md` | Supported `rDF2` guide. |
 | `docs/datasets.md` | `.odibel` metadata format, `pyodibel data` commands, versions, and minidumps. Added in this branch. |
 | `docs/api.md` | Aligned in this branch. The previous page was an unimplemented design sketch; that sketch is kept at the bottom. |
@@ -214,7 +216,9 @@ End-to-end generator runs were not part of this smoke test. They were run afterw
 - `resources/dbpedia-multi-source-kg/generate.py` (the multi-source subgraph script, not the DBpedia temporal jobs under `src/main/scala/.../wikitext`): [#20](https://github.com/ScaDS/ODIBEL/issues/20), report in `data/dbpedia-2022.12.01-multisource-politics-mini-en-s42/.odibel/report.md`. Runs end to end and reruns give the same triples. Domain/range cleaning removes mostly valid triples ([#22](https://github.com/ScaDS/ODIBEL/issues/22)).
 - `resources/text2kgbench` RDF path, ontology 13 (Food): [#21](https://github.com/ScaDS/ODIBEL/issues/21), report in `data/text2kgbench-ont13-food-mini-en-s42/.odibel/report.md`. All four steps match an independent recomputation. Shaded IRIs keep the DBpedia identity ([#23](https://github.com/ScaDS/ODIBEL/issues/23)), and entity list CSVs do not quote IRIs with commas ([#24](https://github.com/ScaDS/ODIBEL/issues/24)).
 
-Both runs cover one domain at minidump scale and make no claim about full-dump counts or runtime. The findings are reported and not fixed on this branch. `resources/movie-multi-source-kg` was not run; MovieKG reproduction is [#12](https://github.com/ScaDS/ODIBEL/issues/12).
+Both runs cover one domain at minidump scale and make no claim about full-dump counts or runtime. The findings are reported and not fixed on this branch. `resources/movie-multi-source-kg` was not run in that smoke test.
+
+On 2026-12-02, [#12](https://github.com/ScaDS/ODIBEL/issues/12) rebuilt the MovieKG text splits from `moviekg-generation-inputs` and compared them with a local Zenodo 1.2.0 extract. Indexes and abstracts match. The extract is not registered. The write-up is [MovieKG reproduction](moviekg-reproduction.md). Reference, seed, RDF and JSON were not regenerated. The fixture test `resources/movie-multi-source-kg/test_reproduce.py` covers the text rebuild without that extract. It is not part of the `pyodibel` suite, and the alpha smoke test still does not run the MovieKG generator.
 
 Scala `mvn test` was not run. The default `JAVA_HOME` on this machine points at Java 8; the commands above override it to 17.0.15-tem.
 
@@ -244,5 +248,5 @@ Items 1–4, 6–10, 12 and 14 are commits on this branch, and item 13 is run an
 10. **Stop advertising missing adapters.** Done in [#16](https://github.com/ScaDS/ODIBEL/issues/16): the symbols are removed from `pyodibel/__init__.py` and logging is opt-in via `setup_logging()`. Original item: `WikidataDumpSource`, `LinkedDataSource`, storage, and partition symbols in `pyodibel/__init__.py` do not exist. `setup_logging()` on import writes `pyodibel.log` as a side effect.
 11. **Blank-node IDs.** Track on #5 only.
 12. **Remove or fill empty placeholders.** Done in [#19](https://github.com/ScaDS/ODIBEL/issues/19): the empty product README, the `docs/Generate.md` stub and both yearly-diff placeholders are removed; generation is documented in `resources/README.md` and [KGI-Bench data](kgi_data.md). Original item: `resources/product-multi-source-kg/`, `docs/Generate.md`, and the duplicate yearly-diff plot scripts under `resources/dbpedia-temporal`.
-13. **Run the dataset generators as their own issue.** Tracked in [#20](https://github.com/ScaDS/ODIBEL/issues/20) (DBpedia multi-source generator) and [#21](https://github.com/ScaDS/ODIBEL/issues/21) (text2kgbench RDF path). Both ran end to end on a registered minidump; reports and validation scripts are on this branch. Their findings are separate issues: [#22](https://github.com/ScaDS/ODIBEL/issues/22), [#23](https://github.com/ScaDS/ODIBEL/issues/23), [#24](https://github.com/ScaDS/ODIBEL/issues/24). MovieKG reproduction stays on [#12](https://github.com/ScaDS/ODIBEL/issues/12). The DBpedia temporal Scala pipeline is separate and was not part of this check.
-14. **Register datasets.** Done here: `.odibel` metadata, `pyodibel data hash|verify|status|commit|log`, and seven registered datasets under `data/`. Bundle cards and the provenance registry stay on `kgi-bench-dbp-subonto`.
+13. **Run the dataset generators as their own issue.** Tracked in [#20](https://github.com/ScaDS/ODIBEL/issues/20) (DBpedia multi-source generator) and [#21](https://github.com/ScaDS/ODIBEL/issues/21) (text2kgbench RDF path). Both ran end to end on a registered minidump; reports and validation scripts are on this branch. Their findings are separate issues: [#22](https://github.com/ScaDS/ODIBEL/issues/22), [#23](https://github.com/ScaDS/ODIBEL/issues/23), [#24](https://github.com/ScaDS/ODIBEL/issues/24). MovieKG text splits were compared with Zenodo 1.2.0 on [#12](https://github.com/ScaDS/ODIBEL/issues/12). The deleted `rdf_ops` builders now live in `pyodibel.operations.rdf`, and `kgcore` is a Python 3.12 dependency. A full graph rebuild of the published bundle has not been rerun. The DBpedia temporal Scala pipeline is separate and was not part of this check.
+14. **Register datasets.** Done here: `.odibel` metadata, `pyodibel data hash|verify|status|commit|log`, and the eight datasets under `data/`. The Zenodo 1.2.0 extract used for the MovieKG comparison stays local and gitignored. Bundle cards and the provenance registry stay on `kgi-bench-dbp-subonto`.

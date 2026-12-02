@@ -17,11 +17,11 @@ source:
   published_bundle:
     name: KGI-Bench-Movie
     doi: https://doi.org/10.5281/zenodo.17246357
-    local_copy: /data/backups/project__data__movie_zenodo_v1/datasets
-    ontology_sha256: ac274de79c7547a04bf62b7301ad583c9170a66a26046972a227ac5c965aa526
+    ontology_sha256: a645fb81297f5a3c08e9b7981eb293b84ad594ee2d48064817cdb7f49b44d3ea
+    older_local_backup: /data/backups/project__data__movie_zenodo_v1/datasets
 files:
-  ontology/movie-ontology.ttl: "KGpipe movie ontology at commit 7af7320a. Apache-2.0. this:product is commented out."
-  ontology/movie-ontology-zenodo.ttl: "Ontology shipped in the Zenodo bundle (film_100/ontology.ttl -> ../movie-ontology.ttl). Same text as the KGpipe file except this:product is active."
+  ontology/movie-ontology.ttl: "KGpipe movie ontology at commit 7af7320a. Apache-2.0. this:product is commented out. This is the ontology in Zenodo 1.2.0."
+  ontology/movie-ontology-zenodo.ttl: "Older local backup. Same text as the KGpipe file except this:product is active. Not the ontology shipped in Zenodo 1.2.0."
   selections/film_10.txt: "10 DBpedia film URIs. Original name selection_10_dbpedia_film. Not wired to a generate.py size."
   selections/film_100.txt: "100 film URIs. Original name selection_100_dbpedia_film. generate.py size small, subset size 25."
   selections/film_1k.txt: "1000 film URIs. Original name selection_1k_dbpedia_film. Size medium, subset size 250."
@@ -57,11 +57,11 @@ coverage:
 limitations:
   - "DBpedia release, download URL and dump date are not recorded in the backup. This is not a named DBpedia release."
   - "The backup directories wikidata/ and abs_long/ were empty and were not copied."
-  - "JSON sources are not in the snapshot. generate.py builds them from reference/."
+  - "JSON documents are intermediate output, not an acquisition input. generate.py builds them from reference/ and they are not stored in this snapshot."
   - "Four film_100 URIs are DBpedia section duplicates ending in __1 and have no reference file and no abstract: Derby_Day_(1952_film)__Derby_Day__1, Werewolf_of_London__Werewolf_of_London__1, A_Study_in_Terror__A_Study_in_Terror__1, Cléo_from_5_to_7__Cléo_from_5_to_7__1. The published film_100 text splits omit those four."
   - "dumps/dbpedia.nt has the same byte count as reference/ and the same leading entity blocks. A full concatenation check was not run."
-  - "ontology/movie-ontology.ttl does not byte-match the Zenodo ontology. The only difference is that this:product is commented out in the KGpipe file and present in ontology/movie-ontology-zenodo.ttl."
-  - "RDF, seed and JSON regeneration still needs pyodibel.rdf_ops, the multipart dataset writer and kgcore, which are not in this tree. Text splits can be rebuilt; exact bundle reproduction is not claimed."
+  - "The Zenodo 1.2.0 ontology is ontology/movie-ontology.ttl, where this:product is commented out (sha256 a645fb81…d3ea). ontology/movie-ontology-zenodo.ttl is an older backup where this:product is active (sha256 ac274de7…a526)."
+  - "RDF, seed and JSON regeneration uses pyodibel.operations.rdf and kgcore.api.ontology (Python 3.12). Exact bundle reproduction is not claimed."
   - "The Zenodo bundle and the copies under /data/backups were not modified."
   - "DBpedia-derived files are recorded as CC-BY-SA-3.0. Wikipedia text is also under GFDL; that dual license is not a second SPDX id here. The ontology files are Apache-2.0 (KGpipe)."
   - "Payload files stay out of Git."

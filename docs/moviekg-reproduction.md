@@ -1,0 +1,79 @@
+# Reproduction report: MovieKG text splits against Zenodo 1.2.0
+
+Issue: [#12](https://github.com/ScaDS/ODIBEL/issues/12). Recorded 2026-12-02 at `7eb3890` (worktree dirty). CPython 3.12.11. The published files were not modified.
+
+**Result:** indexes, abstracts and the ontology of `film_100`, `film_1k` and `film_10k` match a rebuild from `moviekg-generation-inputs`. On `film_100`, the published seed and reference graphs are the same triple set. The RDF source, after its per-split namespace is rewritten to the seed namespace, is that set minus 42–48 `rdf:type` triples. Reference, seed, RDF and JSON were not regenerated.
+
+## Inputs and the published copy
+
+The comparison used the registered acquisition snapshot and a local extract of the Zenodo archive. That extract is not a registered dataset and is not checked in.
+
+| Input | What was used |
+| --- | --- |
+| `moviekg-generation-inputs` | Selections, abstracts, `ontology/movie-ontology.ttl` |
+| Local Zenodo 1.2.0 extract | `film_100`, `film_1k`, `film_10k` (291,019 files, 954,372,050 bytes) |
+
+The archive is `inc_movie_kg_datasets.tar.gz` from [10.5281/zenodo.20591150](https://doi.org/10.5281/zenodo.20591150) (version 1.2.0, md5 `2c2ca731f7254cb2e4c61bb1390477db`, 206,982,157 bytes). `tar --diff` against the kgpipe extract reported no differences. The results tarball on the same record was not used.
+
+## Commands
+
+```bash
+uv run python resources/movie-multi-source-kg/compare_release.py \
+  --published data/moviekg-v1.2.0 \
+  --select small \
+  --output tmp/moviekg/film_100 \
+  --stats tmp/moviekg/film_100-stats.json
+```
+
+`data/moviekg-v1.2.0` is only the local path used for this run. The command writes a `film_100` text bundle and compares it to that tree. It also compares `film_1k` and `film_10k` indexes and text in place, and loads the `film_100` graphs. Exit status was 0.
+
+## Text, indexes, ontology
+
+`build_exact_subsets` (4 splits, overlap ratio 0.04) reproduces every published index. Master URI lists match the selection files in order. `master_entities.csv` has a blank line after every URI (100, 1,000 and 10,000 blanks). The rebuild does not. Comparison uses the URI set. Split indexes have no blank lines.
+
+| Bundle | Films per split | Pairwise shared films | Text files per split | Abstracts absent from a split | Byte mismatches |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `film_100` | 25 | 1 | 24, 24, 24, 24 | 1, 1, 1, 1 | 0 |
+| `film_1k` | 250 | 10 | 244, 245, 242, 247 | 6, 5, 8, 3 | 0 |
+| `film_10k` | 2500 | 100 | 2456, 2459, 2464, 2454 | 44, 41, 36, 46 | 0 |
+
+Every present abstract matches the acquisition file byte for byte, and the published filenames are exactly the md5 names of the index URIs that have an abstract. The four `film_100` gaps are the section duplicates with no abstract and no reference file:
+
+- `dbr:Derby_Day_(1952_film)__Derby_Day__1` (split 0)
+- `dbr:Werewolf_of_London__Werewolf_of_London__1` (split 1)
+- `dbr:A_Study_in_Terror__A_Study_in_Terror__1` (split 2)
+- `dbr:Cléo_from_5_to_7__Cléo_from_5_to_7__1` (split 3)
+
+Each `film_100` split has 24 JSON files. Every name is the md5 of an index URI, and one index URI has no JSON file. Those JSON files are intermediate output of the generator, not an acquisition input.
+
+All three `ontology.ttl` files match `moviekg-generation-inputs/ontology/movie-ontology.ttl` (`a645fb81…d3ea`). They do not match `ontology/movie-ontology-zenodo.ttl` from the older backup (`ac274de7…a526`). The only ontology difference between those two input files is that `this:product` is commented out in the file this release ships.
+
+## film_100 graphs
+
+Graphs were parsed as N-Triples and compared as triple sets. RDF IRIs `http://kg.org/rdf/<split>/{resource,ontology}/` were rewritten to `http://kg.org/{resource,ontology}/` before the comparison. The published files were not rewritten.
+
+| Split | Seed triples | Subjects | Person / Company / Film | Seed = reference | `data_agg.nt` = union of references 0..N | RDF triples missing from seed | Seed triples missing from RDF |
+| ---: | ---: | ---: | --- | --- | --- | ---: | ---: |
+| 0 | 1,668 | 293 | 243 / 27 / 23 | yes | yes (1,668) | 0 | 45 `rdf:type` |
+| 1 | 1,708 | 292 | 240 / 31 / 24 | yes | yes (3,240) | 0 | 43 `rdf:type` |
+| 2 | 1,761 | 299 | 245 / 32 / 24 | yes | yes (4,801) | 0 | 48 `rdf:type` |
+| 3 | 1,664 | 293 | 233 / 36 / 24 | yes | yes (6,195) | 0 | 42 `rdf:type` |
+
+Seed and reference `data.nt` are the same lines on every split. On splits 1–3 the files are byte-identical. On split 0 the line order differs. Per-entity files have the same names. Where the bytes differ (42, 42, 50 and 48 files), the triple sets still match.
+
+Entity correspondence, by md5 of the DBpedia URI:
+
+| Check | Result |
+| --- | --- |
+| Index films that occur as a seed subject | 24 of 25 on every split. The absent film is the `__1` duplicate above. |
+| Same films in the RDF source | 24 of 25 |
+| Seed subject local names also present in the RDF source | all of them (293, 292, 299, 293) |
+| Shared seed subjects across splits | 17 to 29 (5.8% to 9.9% of the smaller split) |
+
+Split 0 types 23 films while 24 film hashes are subjects. The extra subject is `dbr:The_Toxic_Avenger_(upcoming_film)`, which has an `rdfs:label` and no `rdf:type`. The published seed and reference graphs contain no `skos:altLabel`.
+
+## What was not reproduced
+
+This comparison did not regenerate reference, seed, RDF or JSON. Those builders have since been restored under `pyodibel.operations.rdf` (`construct`, `filehashstore`, `inference`, `json_export`) and `pyodibel.datasets.mp_mf.multipart_multisource`. Ontology loading uses `kgcore.api.ontology.OntologyUtil`, which is a dependency on Python 3.12. `movie.conf` is not read by the generator. No claim is made that a new run of that pipeline emits these triple sets.
+
+The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.
