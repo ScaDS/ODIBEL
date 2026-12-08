@@ -72,8 +72,14 @@ Entity correspondence, by md5 of the DBpedia URI:
 
 Split 0 types 23 films while 24 film hashes are subjects. The extra subject is `dbr:The_Toxic_Avenger_(upcoming_film)`, which has an `rdfs:label` and no `rdf:type`. The published seed and reference graphs contain no `skos:altLabel`.
 
-## What was not reproduced
+## Graph rebuild (2026-12-02)
 
-This comparison did not regenerate reference, seed, RDF or JSON. Those builders have since been restored under `pyodibel.operations.rdf` (`construct`, `filehashstore`, `inference`, `json_export`) and `pyodibel.datasets.mp_mf.multipart_multisource`. Ontology loading uses `kgcore.api.ontology.OntologyUtil`, which is a dependency on Python 3.12. `movie.conf` is not read by the generator. No claim is made that a new run of that pipeline emits these triple sets.
+`generate.py --graphs` rebuilt `film_100` into `tmp/moviekg/film_100-graphs` and compared it with the local Zenodo extract. Indexes and abstracts match on all four splits. Reference, seed, RDF, the aggregated reference graph and the JSON filenames do not.
+
+Rebuilt reference and seed are the same triple set on each split. Against the published seed, split 0 is 2,032 triples versus 1,668 (529 only in the rebuild, 165 only in the release). The same pattern holds on the other splits. Triples only in the rebuild are mostly `skos:altLabel` and `foaf:name`, then `producer`, `budget`, `gross` and `revenue`. Triples only in the release include `producer` with the same count as the rebuild, plus `rdfs:label`, `rdf:type`, `birthPlace`, `birthDate` and `deathPlace`. `producer`, `budget` and `gross` therefore differ as triples, rather than one side simply having more of them.
+
+Each split writes one JSON file the release does not have, and omits none of the published JSON names.
+
+`generate.py` adds `skos:altLabel` while post-processing. The published graphs contain none. `movie.conf` is still not read. Exact bundle reproduction is not claimed.
 
 The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.

@@ -2,18 +2,20 @@ from __future__ import annotations
 
 import os
 import json
+import re
 import shutil
 import tempfile
 import hashlib
 import logging
 import argparse
+from collections import Counter
 from pathlib import Path
 from typing import Mapping
 
 from dotenv import load_dotenv
 from tqdm import tqdm
 
-from rdflib import Graph, RDF, RDFS, OWL, SKOS
+from rdflib import Graph, RDF, RDFS, OWL, SKOS, URIRef
 
 from pyodibel.datasets.mp_mf.multipart_multisource import (
     Dataset,
@@ -422,61 +424,163 @@ def bundle_seed(bundle: KGBundle, entity_selection, input_store):
 # Main tests
 # ================================================
 
-def test_generate_inc_movie_kgb():
+BUNDLE_NAMES = ("text", "reference", "seed", "rdf", "json")
+_RDF_RESOURCE = re.compile(r"^http://kg.org/rdf/\d+/resource/")
+_RDF_ONTOLOGY = re.compile(r"^http://kg.org/rdf/\d+/ontology/")
+
+
+def build_json_documents(uris: list[str], input_store: FileHashStore2, json_dir: Path) -> None:
+    """Write intermediate JSON next to a temporary graph. Does not touch the acquisition snapshot."""
     _need_ontology()
-    apply_select()
-
-    def generate_split_bundles(subset, idx, ds, entity_acq_dir):
-        split = ds.splits[f"split_{idx}"]
-        split.set_empty_reference()
-        split.set_empty_seed()
-
-        entity_selection = subset
-        split.set_index([EntitiesRow(entity_id=uri, entity_label=uri, entity_type="entity", dataset="dataset") for uri in entity_selection])
-
-        print("Total DBProp mappings:", len(DBProp_DIRECT_MAPPINGS))
-        print("Total DBOnto mappings:", len(DBOnto_DIRECT_MAPPINGS))
-
-        print(entity_acq_dir / "reference")
-
-        # input_store = FileHashStore2(base_dir=entity_acq_dir / "reference", cache_enabled=True, cache_maxsize=100_000, cache_return_copy=False)
-
-        # # bundle reference
-        # if split.kg_reference is not None: 
-        #     bundle_reference(split.kg_reference, entity_selection, input_store, idx)
-        # else:
-        #     raise ValueError("kg_reference is None")
-
-        # # bundle reference
-        # if split.kg_seed is not None:
-        #     bundle_seed(split.kg_seed, entity_selection, input_store)
-        # else:
-        #     raise ValueError("kg_seed is None")
-
-        # bundle sources
-        source_types = [SourceType.rdf, SourceType.json, SourceType.text]
-        split.set_sources(source_types)
-
-        # bundle_text_source(split.sources[SourceType.text], entity_selection, entity_acq_dir.as_posix())
-        # bundle_rdf_source(split.sources[SourceType.rdf], entity_selection, input_store, idx)
-        bundle_json_source(split.sources[SourceType.json], entity_selection, entity_acq_dir.as_posix())
+    json_dir.mkdir(parents=True, exist_ok=True)
+    tmp = json_dir.parent / "json_tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir()
+    mappings = DBOnto_DIRECT_MAPPINGS.copy()
+    construct_graph_from_root_uris(
+        uris,
+        mappings,
+        input_store,
+        FileHashStore2(base_dir=tmp.as_posix()),
+    )
+    for key in mappings:
+        mappings[key] = DirectMappingType.LITERAL
+    graph = Graph()
+    for file in os.listdir(tmp):
+        if file.endswith(".nt"):
+            graph.parse(os.path.join(tmp, file), format="nt")
+    for uri in tqdm(uris, desc="JSON"):
+        document, prov = build_recursive_json(uri, graph, mappings=mappings, trace=True)
+        stem = hash_uri(uri)
+        with open(json_dir / f"{stem}.json", "w", encoding="utf-8") as handle:
+            json.dump(document, handle, indent=4)
+        with open(json_dir / f"{stem}.prov", "w", encoding="utf-8") as handle:
+            json.dump(prov, handle, indent=4)
+    shutil.rmtree(tmp)
 
 
-    entity_list_path = ENTITY_LIST_PATH
-    entity_acq_dir = ACQ_DIR
+def generate_bundles(output_dir: Path | None = None, select: str | None = None, skip: set[str] | None = None) -> dict:
+    """Build the MovieKG bundles. ``skip`` omits named parts: text, reference, seed, rdf, json."""
+    skipped = set(skip or ())
+    unknown = skipped - set(BUNDLE_NAMES)
+    if unknown:
+        raise ValueError(f"Unknown bundle name: {', '.join(sorted(unknown))}")
+    if skipped >= set(BUNDLE_NAMES):
+        raise ValueError("At least one bundle must be built")
 
-    subsets = generate_overlap_xyz(entity_list_path, NUM_SUBSETS, OVERLAP_RATIO, SUBSET_SIZE)
+    apply_select(select)
+    output_dir = Path(output_dir or BUNDLE_DIR)
+    if output_dir.exists():
+        raise FileExistsError(f"output already exists: {output_dir}")
+    output_dir.mkdir(parents=True)
+    shutil.copy(ontology_path, output_dir / "ontology.ttl")
 
-    ds = Dataset(root=BUNDLE_DIR)
-    ds.set_entities_master(open(entity_list_path, "r").readlines())
+    needs_store = bool({"reference", "seed", "rdf", "json"} - skipped)
+    if needs_store:
+        _need_ontology()
+    input_store = None
+    json_acq: Path | None = None
+    if needs_store:
+        input_store = FileHashStore2(
+            base_dir=(ACQ_DIR / "reference").as_posix(),
+            cache_enabled=True,
+            cache_maxsize=100_000,
+            cache_return_copy=False,
+        )
+    uris = [line.strip() for line in ENTITY_LIST_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if "json" not in skipped:
+        json_acq = output_dir / "_json_work"
+        build_json_documents(uris, input_store, json_acq / "json")
 
-    ds.set_splits(0, len(subsets))
+    subsets = generate_overlap_xyz(ENTITY_LIST_PATH, NUM_SUBSETS, OVERLAP_RATIO, SUBSET_SIZE)
+    dataset = Dataset(root=output_dir)
+    dataset.set_entities_master(ENTITY_LIST_PATH.read_text(encoding="utf-8").splitlines(keepends=True))
+    dataset.set_splits(0, len(subsets))
 
     for idx, subset in enumerate(subsets):
         print(f"doing split {idx}")
-        if idx >     4:
-            continue
-        generate_split_bundles(subset, idx, ds, entity_acq_dir)
+        split = dataset.splits[f"split_{idx}"]
+        split.set_index([
+            EntitiesRow(entity_id=uri, entity_label=uri, entity_type="entity", dataset="dataset")
+            for uri in subset
+        ])
+        if "reference" not in skipped:
+            split.set_empty_reference()
+            bundle_reference(split.kg_reference, subset, input_store, idx)
+        if "seed" not in skipped:
+            split.set_empty_seed()
+            bundle_seed(split.kg_seed, subset, input_store)
+        sources = [SourceType[name] for name in ("rdf", "json", "text") if name not in skipped]
+        if sources:
+            split.set_sources(sources)
+        if "text" not in skipped:
+            bundle_text_source(split.sources[SourceType.text], subset, ACQ_DIR.as_posix())
+        if "rdf" not in skipped:
+            bundle_rdf_source(split.sources[SourceType.rdf], subset, input_store, idx)
+        if "json" not in skipped:
+            bundle_json_source(split.sources[SourceType.json], subset, json_acq.as_posix())
+    if json_acq is not None:
+        shutil.rmtree(json_acq, ignore_errors=True)
+    return {"select": DATASET_SELECT, "output": str(output_dir), "skipped": sorted(skipped)}
+
+
+def _graph_terms(path: Path) -> set[tuple]:
+    graph = Graph()
+    graph.parse(path.as_posix(), format="nt")
+
+    def norm(term):
+        if isinstance(term, URIRef):
+            rewritten = _RDF_ONTOLOGY.sub(
+                "http://kg.org/ontology/",
+                _RDF_RESOURCE.sub("http://kg.org/resource/", str(term)),
+            )
+            if rewritten != str(term):
+                return URIRef(rewritten)
+        return term
+
+    return {(norm(s), norm(p), norm(o)) for s, p, o in graph}
+
+
+def compare_rebuilt_graphs(rebuilt: Path, published: Path, skip: set[str]) -> list[dict]:
+    """Triple-set comparison of rebuilt graphs against a published bundle."""
+    rows = []
+    kinds = {
+        "reference": "kg/reference/data.nt",
+        "seed": "kg/seed/data.nt",
+        "rdf": "sources/rdf/data.nt",
+        "agg": "kg/reference/data_agg.nt",
+    }
+    for idx in range(NUM_SUBSETS):
+        row: dict = {"split": idx}
+        for name, relative in kinds.items():
+            if name == "agg":
+                if "reference" in skip:
+                    continue
+            elif name in skip:
+                continue
+            got = rebuilt / f"split_{idx}" / relative
+            pub = published / f"split_{idx}" / relative
+            rebuilt_terms = _graph_terms(got)
+            published_terms = _graph_terms(pub)
+            only_rebuilt = rebuilt_terms - published_terms
+            only_published = published_terms - rebuilt_terms
+            row[name] = {
+                "equal": rebuilt_terms == published_terms,
+                "rebuilt": len(rebuilt_terms),
+                "published": len(published_terms),
+                "only_rebuilt": len(only_rebuilt),
+                "only_published": len(only_published),
+                "only_rebuilt_predicates": dict(Counter(str(p) for _, p, _ in only_rebuilt).most_common(8)),
+                "only_published_predicates": dict(Counter(str(p) for _, p, _ in only_published).most_common(8)),
+            }
+        if "json" not in skip:
+            got_names = {path.name for path in (rebuilt / f"split_{idx}" / "sources" / "json" / "data").glob("*.json")}
+            pub_names = {path.name for path in (published / f"split_{idx}" / "sources" / "json" / "data").glob("*.json")}
+            row["json_names_equal"] = got_names == pub_names
+            row["json_only_rebuilt"] = len(got_names - pub_names)
+            row["json_only_published"] = len(pub_names - got_names)
+        rows.append(row)
+    return rows
 
 
 def test_convert_to_json():
@@ -759,18 +863,90 @@ def reproduce_text_bundle(output_dir: Path, select: str | None = None, compare_d
     return report
 
 
+def compare_existing_text(rebuilt: Path, published: Path) -> list[dict]:
+    """Compare indexes and text bytes of an existing rebuild with a published bundle."""
+    rows = []
+    for idx in range(NUM_SUBSETS):
+        subset = [
+            line.strip()
+            for line in (rebuilt / f"split_{idx}" / "index" / "entities.csv").read_text(encoding="utf-8").splitlines()[1:]
+            if line.strip()
+        ]
+        published_uris = {
+            line.strip()
+            for line in (published / f"split_{idx}" / "index" / "entities.csv").read_text(encoding="utf-8").splitlines()[1:]
+            if line.strip()
+        }
+        rebuilt_text = rebuilt / f"split_{idx}" / "sources" / "text" / "data"
+        published_text = published / f"split_{idx}" / "sources" / "text" / "data"
+        rebuilt_names = {path.name for path in rebuilt_text.glob("*.txt")}
+        published_names = {path.name for path in published_text.glob("*.txt")}
+        mismatches = 0
+        for name in rebuilt_names & published_names:
+            if (rebuilt_text / name).read_bytes() != (published_text / name).read_bytes():
+                mismatches += 1
+        rows.append({
+            "split": idx,
+            "index_equal": published_uris == set(subset),
+            "text_names_equal": rebuilt_names == published_names,
+            "text_byte_mismatches": mismatches,
+        })
+    return rows
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rebuild MovieKG text splits from the registered inputs.")
+    parser = argparse.ArgumentParser(description="Rebuild MovieKG splits from the registered inputs.")
     parser.add_argument("--select", choices=tuple(SIZES), default=os.getenv("DATASET_SELECT", "small"))
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--compare", type=Path, default=None, help="Published bundle to compare indexes and text bytes.")
-    args = parser.parse_args()
-    report = reproduce_text_bundle(args.output, args.select, args.compare)
-    ok = all(
-        split.get("index_equal", True) and split.get("text_names_equal", True) and split.get("text_byte_mismatches", 0) == 0
-        for split in report["splits"]
+    parser.add_argument("--compare", type=Path, default=None, help="Published bundle to compare against. Read only.")
+    parser.add_argument(
+        "--graphs",
+        action="store_true",
+        help="Build reference, seed, RDF, JSON and text. Without this flag only text and indexes are rebuilt.",
     )
-    if args.compare is not None and not ok:
+    parser.add_argument(
+        "--skip",
+        action="append",
+        choices=BUNDLE_NAMES,
+        default=[],
+        help="Bundle to omit when --graphs is set. Repeat for each omitted bundle.",
+    )
+    args = parser.parse_args()
+    if args.skip and not args.graphs:
+        parser.error("--skip is used with --graphs")
+    if not args.graphs:
+        report = reproduce_text_bundle(args.output, args.select, args.compare)
+        ok = all(
+            split.get("index_equal", True) and split.get("text_names_equal", True) and split.get("text_byte_mismatches", 0) == 0
+            for split in report["splits"]
+        )
+        if args.compare is not None and not ok:
+            raise SystemExit(1)
+        return
+
+    skipped = set(args.skip)
+    report = generate_bundles(args.output, args.select, skipped)
+    print(json.dumps(report))
+    if args.compare is None:
+        return
+    failed = False
+    if "text" not in skipped:
+        text = compare_existing_text(args.output, args.compare)
+        print(json.dumps({"text": text}))
+        failed = not all(
+            split["index_equal"] and split["text_names_equal"] and split["text_byte_mismatches"] == 0
+            for split in text
+        )
+    graphs = compare_rebuilt_graphs(args.output, args.compare, skipped)
+    print(json.dumps({"graphs": graphs}, indent=2))
+    failed = failed or any(
+        not row.get(name, {}).get("equal", True)
+        for row in graphs
+        for name in ("reference", "seed", "rdf", "agg")
+        if name in row
+    )
+    failed = failed or any(row.get("json_names_equal") is False for row in graphs)
+    if failed:
         raise SystemExit(1)
 
 

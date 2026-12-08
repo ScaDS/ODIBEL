@@ -69,6 +69,16 @@ uv run python resources/movie-multi-source-kg/generate.py \
 
 `--compare` checks split entity sets and text bytes against the published bundle and does not write into it. Exit status is 1 when they differ.
 
+`--graphs` also builds reference, seed, RDF and JSON. `--skip` omits one of `text`, `reference`, `seed`, `rdf` or `json` and can be repeated. JSON is built into the output directory; the acquisition snapshot is not modified.
+
+```bash
+uv run python resources/movie-multi-source-kg/generate.py \
+  --graphs \
+  --select small \
+  --output tmp/moviekg/film_100-graphs \
+  --compare data/moviekg-v1.2.0/film_100
+```
+
 The fuller comparison also checks `film_1k` and `film_10k` indexes and text in place, and compares the published `film_100` graphs:
 
 ```bash
@@ -111,7 +121,7 @@ Seed IRIs use `http://kg.org/resource/` and `http://kg.org/ontology/`. The RDF s
 
 ## Limitations
 
-- The graph builders live in `pyodibel.operations.rdf` again. A full `film_100` graph rebuild against the published bundle has not been rerun; the comparison in the report is the text, index and published-graph check.
+- A `film_100` graph rebuild (`--graphs`) does not match Zenodo 1.2.0. Indexes and abstracts do. Rebuilt reference and seed match each other. The rebuilt graphs add `skos:altLabel` and `foaf:name`, and `producer`, `budget` and `gross` triples differ from the published files. Each split also writes one JSON file the release does not have.
 - The published ontology matches `ontology/movie-ontology.ttl` (`this:product` commented out). It does not match `ontology/movie-ontology-zenodo.ttl` from the older backup, where `this:product` is active.
 - `master_entities.csv` has a blank line after every URI. The rebuild does not. Comparison uses the URI set.
 - Four `film_100` URIs are DBpedia section duplicates ending in `__1` and have no abstract. The published text splits omit them.
