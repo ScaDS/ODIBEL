@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import bz2
 import gzip
+import io
 import os
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Iterator, Literal
 
@@ -34,13 +37,49 @@ def nt_input_paths(path: str | os.PathLike[str]) -> list[Path]:
     return parts
 
 
+class _Lbzip2Text:
+    """Decompress a .bz2 file with ``lbzip2`` and expose the text as a context manager."""
+
+    def __init__(self, path: str) -> None:
+        self._proc = subprocess.Popen(
+            ["lbzip2", "-dc", "-n", "8", path],
+            stdout=subprocess.PIPE,
+        )
+        if self._proc.stdout is None:
+            raise RuntimeError(f"lbzip2 produced no stdout for {path}")
+        self._text = io.TextIOWrapper(self._proc.stdout, encoding="utf-8", errors="replace")
+
+    def __enter__(self) -> io.TextIOWrapper:
+        return self._text
+
+    def __exit__(self, *exc: object) -> None:
+        self._text.close()
+        if self._proc.poll() is None:
+            self._proc.kill()
+        self._proc.wait()
+
+
 def open_nt_text(path: str | os.PathLike[str]):
+    """Open one NT file as text.
+
+    ``.bz2`` input is decompressed with ``lbzip2`` when that program is installed,
+    and with the Python ``bz2`` module otherwise.
+    """
     path_str = os.fspath(path)
     if path_str.endswith(".bz2"):
+        if shutil.which("lbzip2"):
+            return _Lbzip2Text(path_str)
         return bz2.open(path_str, "rt", encoding="utf-8")
     if path_str.endswith(".gz"):
         return gzip.open(path_str, "rt", encoding="utf-8")
     return open(path_str, "r", encoding="utf-8")
+
+
+def iter_nt_file_lines(path: str | os.PathLike[str]) -> Iterator[str]:
+    """Stream lines from an NT file or a Spark part directory."""
+    for part in nt_input_paths(path):
+        with open_nt_text(part) as handle:
+            yield from handle
 
 
 def parse_nt_line(line: str) -> Triple | None:

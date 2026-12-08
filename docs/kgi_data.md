@@ -182,8 +182,8 @@ uv run resources/text2kgbench/splits.py \
 - **`--subset-size`**: number of main-class seed entities per split (required).
 - **`--overlap-ratio`**: target fraction of shared seeds between split pairs (default `0.04`).
 - **`--main-class-scope`**:
-  - `reachable` (default): reference subgraph includes all entities reachable from seeds.
-  - `seeds`: only seed main-class entities are kept in the induced subgraph.
+  - `reachable` (default): the reference keeps every entity the walk reaches, including further entities of the main class.
+  - `seeds`: entities of the main class are limited to the seed set. Entities of other classes still enter through the walk.
 
 **Output layout:**
 
@@ -201,6 +201,39 @@ uv run resources/text2kgbench/splits.py \
 ```
 
 The output directory must not already exist. The script prints seed and subgraph overlap statistics on completion.
+
+## Sample variants
+
+The reachable subgraph of a whole domain is the pool. The variants below are smaller reference graphs drawn from that pool. They are size probes. None of them is a chosen KGI-Bench bundle.
+
+[`sample_food_en.py`](../resources/text2kgbench/sample_food_en.py) writes one directory per domain under `data/text2kgbench-webnlg-dbo-rdf/kgi-bench/`. Derived domains are Airport, Building, Mean of transportation, Food, and City. Each directory has `pool.nt`, `variants/<name>/`, and `summary.md`. The summary states the class count and the predicate count of the pool once, then the range across the four splits of each variant. Copies of those summaries sit in `data/text2kgbench-webnlg-dbo-rdf/.odibel/`.
+
+### English labels
+
+`pool.nt` is the domain subgraph with non-English `rdfs:label` triples removed. A label is kept when its language tag is `en` or starts with `en-`. Labels with no language tag are dropped. Every other predicate is kept. On these domains the labels are most of the triples, so this cut is what makes the pool small enough to split in memory.
+
+### Overlapping seed splits
+
+Each variant calls `splits.py` in memory. The main-class entities are shuffled with seed 42. `build_exact_subsets` then builds 4 subsets with overlap 0.04. The walk is forward. A reference triple is kept when its subject was reached and the object is a literal, a type, or another reached entity.
+
+The three axes, and the 18 directories they produce:
+
+| Axis | Values | What changes |
+| --- | --- | --- |
+| `--subset-size` | 25, 100, 250 | Main-class seeds per split. 25 and 250 are the MovieKG small and medium subset sizes. 100 is the subset size of the food minidump run. |
+| `--max-hops` | 1, 2, unlimited | How far the forward walk goes from the seeds. Unlimited follows every ontology relation, so countries and places become a shared hub and entity overlap rises well above the seed overlap. |
+| `--main-class-scope` | `reachable`, `seeds` | `reachable` keeps main-class entities found along the walk, such as a food reached as an ingredient. `seeds` leaves those out. Other classes stay. With `seeds`, main-class overlap stays at 4%. |
+
+Seed overlap is 4% in every variant, because overlap is applied to the seeds before the walk. Directory names are `n<size>_hops_<hops>_<scope>`, for example `n100_hops_1_seeds`.
+
+### Distribution-preserving downsampling
+
+The 18 variant directories come from the seed splits above. [`sampling.py`](../resources/text2kgbench/sampling.py) exposes a separate pair of strategies in `pyodibel.operations.sample`.
+
+- **`subgraph`** samples entities stratified by `rdf:type` and a degree bin, then keeps every outgoing triple of the selected entities. Degree is the number of outgoing triples, or the number of distinct predicates.
+- **`stratified`** samples triples so predicate frequencies stay close to the source. `composite` stratification also groups by the types of the subject and the object. The sample is a set of triples, not the neighborhood of a seed.
+
+Both run through Spark (`rDF2`). A KGI reference is the neighborhood of a seed set, produced by the split walk above.
 
 ## Step 4 — Shaded source graphs (`sources.py`)
 
@@ -289,7 +322,7 @@ spark-submit \
   hdfs:///path/to/13_food_ontology.ttl
 ```
 
-Use `--engine spark` on `subgraph.py` and `splits.py` when the intermediate graphs are too large for in-memory processing.
+Use `--engine spark` on `subgraph.py` and `splits.py` when the intermediate graphs are too large for in-memory processing. A dump that does not fit in memory can be filtered in one stream with `property_filter_nt`, or cut to the class-reachable subgraph with `reachable_subgraph_nt`, both in `pyodibel.operations.rdf.nt_filter`.
 
 ## Environment variables
 
@@ -304,10 +337,27 @@ Scripts accept paths via CLI arguments or a `.env` file in `resources/text2kgben
 | `SUBSET_SIZE` | `splits.py` |
 | `SPLITS_DIR` | `sources.py` |
 
+## Artifact names
+
+`data/text2kgbench-webnlg-dbo-rdf` holds the files for turning the DBpedia-WebNLG track into a KGI-bench dataset. `acquisition/<source>/` is one acquired source. `kgi-bench/ont_<stem>-en/` holds an English-label pool and the split-size probes. Derived domains: Airport, Building, Mean of transportation, Food, and City.
+
+| Path | Source | What it holds |
+| --- | --- | --- |
+| `acquisition/text2kgbench/triples/ont_<n>_<name>.nt` | Text2KGBench | That ontology's triples in `dbr:` and `dbo:`. |
+| `acquisition/text2kgbench/mentions.jsonl` | Text2KGBench | The sentences, and the link from each sentence to those triples. |
+| `acquisition/text2kgbench/unresolved.jsonl` | Text2KGBench | Sentence triples that did not become an NT triple. |
+| `acquisition/dbpedia-subgraph/ont_<n>_<name>.nt` | DBpedia dump | Forward reachable subgraph from that ontology's root class. Derived for ontologies 3, 4, 11, 13, and 16. |
+| `kgi-bench/ont_<stem>-en/` | English labels of that subgraph | `pool.nt` plus 18 split variants. Counts are in `summary.md`. |
+| `acquisition/dbpedia-abstracts/text/<md5>.txt` | DBpedia abstracts | English abstract of a resolved triple subject. Not derived yet. |
+
+The abstract filename is the md5 of the DBpedia resource IRI in UTF-8, plus `.txt`, the same rule as `moviekg-generation-inputs`. The subjects are the resolved `subject` IRIs in `mentions.jsonl`. Registered datasets that generation also reads stay outside this directory: `text2kgbench-v1`, `text2kgbench-v1-dbo`, `dbpedia-ontology-2022.12.05`, and `dbpedia-2022.12.01-selected`.
+
 ## Related scripts
 
 - **`sampling.py`**: optional downsampling of an NT file while preserving class/degree or relation distributions. Use when a reachable subgraph is still too large before splitting.
 - **`crawl.py`**: fetches web resources for source acquisition (separate from the RDF pipeline above).
+- **`benchmark_rdf.py`**: writes the DBpedia-WebNLG triples (`train` and `ground_truth`, which is the test split; there is no validation split) as `dbo:` / `dbr:` N-Triples. Relations follow the name link in `align_ontologies.py`. Subjects and entity objects must occur in the local dump (`selected.nt.bz2`), by local name or a unique English label. Output: `data/text2kgbench-webnlg-dbo-rdf/acquisition/text2kgbench/triples/ont_<n>_<name>.nt`, one file per ontology. DBpedia abstracts are a separate source, `acquisition/dbpedia-abstracts/text/`, and are not written.
+- **`ontology_subgraph.py`**: reads one Text2KGBench ontology and calls `reachable_subgraph_nt` in `pyodibel.operations.rdf.nt_filter`. That streams `selected.nt.bz2`, indexes the ontology relations in memory, and writes the forward walk from the root class. Derived files: `ont_3_airport.nt` (15,498 airports, 33,680 reached, 1,250,657 triples), `ont_4_building.nt` (168,934 buildings, 243,301 reached, 4,112,670 triples), `ont_11_meanoftransportation.nt` (73,849 vehicles, 90,018 reached, 1,744,493 triples), `ont_13_food.nt` (8,911 foods, 12,765 reached, 469,338 triples), `ont_16_city.nt` (25,557 cities, 27,907 reached, 1,427,231 triples). `property_filter_nt` in the same module is the one-pass predicate filter. `sample_food_en.py` keeps `@en` labels and writes the 18 split variants under `kgi-bench/`.
 - **`validate_run.py`**: checks a small run of steps 1 to 4 against independent recomputations and writes overlap measurements as JSON. The validation run for issue #21 is `data/text2kgbench-ont13-food-mini-en-s42/.odibel/report.md`.
 
 Further cluster-specific notes are in [`resources/text2kgbench/athena-ops/README.md`](../resources/text2kgbench/athena-ops/README.md).

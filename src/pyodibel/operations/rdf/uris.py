@@ -4,6 +4,7 @@ from __future__ import annotations
 
 DBPEDIA_ONTOLOGY_PREFIX = "<http://dbpedia.org/ontology/"
 RDF_TYPE_URI = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+RDFS_LABEL_URI = "<http://www.w3.org/2000/01/rdf-schema#label>"
 
 
 def normalize_class_uri(value: str) -> str:

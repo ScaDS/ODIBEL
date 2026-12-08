@@ -34,7 +34,7 @@ from pyodibel.operations.sample import (
 )
 ```
 
-`sample_representative_subgraph` and the stratified RDF sampler use an `rDF2` instance. `stratified_sample_triples` and the quota helpers work on in-memory triples. Distribution helpers summarize classes, properties, and degree.
+`sample_representative_subgraph` samples entities stratified by `rdf:type` and a degree bin, then keeps every outgoing triple of the selected entities. `stratified_sample_triples` samples triples so predicate frequencies stay close to the source. Both are distribution-preserving cuts. The KGI-Bench seed neighborhoods, hop limits, and main-class scope are documented in [KGI-Bench data](kgi_data.md).
 
 ### Entity operations
 
