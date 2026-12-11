@@ -2,7 +2,7 @@
 
 Issue: [#12](https://github.com/ScaDS/ODIBEL/issues/12). Recorded 2026-12-02 at `7eb3890` (worktree dirty). CPython 3.12.11. The published files were not modified.
 
-**Result:** indexes, abstracts and the ontology of `film_100`, `film_1k` and `film_10k` match a rebuild from `moviekg-generation-inputs`. On `film_100`, the published seed and reference graphs are the same triple set. The RDF source, after its per-split namespace is rewritten to the seed namespace, is that set minus 42–48 `rdf:type` triples. Reference, seed, RDF and JSON were not regenerated.
+**Result:** indexes, abstracts and the ontology of `film_100`, `film_1k` and `film_10k` match a rebuild from `moviekg-generation-inputs`. On `film_100`, the published seed and reference graphs are the same triple set. The RDF source, after its per-split namespace is rewritten to the seed namespace, is that set minus 42–48 `rdf:type` triples. Reference, seed, RDF and JSON were not regenerated. Update 2026-12-11: the graphs are now rebuilt exactly for `film_100` and `film_1k` (see the last section).
 
 ## Inputs and the published copy
 
@@ -81,5 +81,21 @@ Rebuilt reference and seed are the same triple set on each split. Against the pu
 Each split writes one JSON file the release does not have, and omits none of the published JSON names.
 
 `generate.py` adds `skos:altLabel` while post-processing. The published graphs contain none. `movie.conf` is still not read. Exact bundle reproduction is not claimed.
+
+## Graph rebuild (2026-12-11)
+
+**Cause of the 2026-12-02 mismatch.** Release 1.0.0 was generated with `generate.py` close to `b1d8568` (2025-09-28). In that version `dbo:producer` is an OBJECT mapping and `foaf:name` is commented out of `DBOnto_DIRECT_MAPPINGS`. Commit `4ce030b` (2025-10-22, "cleaning inc-movie-kg") changed `producer` to LITERAL and turned `foaf:name` back on. Releases 1.1.0 and 1.2.0 are 1.0.0 without its `skos:altLabel` triples. This holds as triple sets for seed, reference and RDF on all `film_100` splits, compared against the local 1.0.0 and 1.2.0 extracts in KGpipe `experiments/moviekg/data/`.
+
+**Changes to `generate.py`:**
+
+1. `foaf:name` is off in `DBOnto_DIRECT_MAPPINGS`.
+2. `dbo:producer` is OBJECT.
+3. `skos:altLabel` is no longer added.
+4. Literals with a non-XSD datatype are retyped to the ontology range, keeping the lexical form. This turns DBpedia currency types such as `usDollar` into `xsd:double`. The rule runs before the RDF namespace rewrite. Both acquisition backups have `usDollar`, and the 2025 code that converted it is not in Git, so this rule is reconstructed from the published graphs.
+5. JSON documents that are `null` (the four `__1` duplicates) are skipped, like `{}`.
+
+**Result.** `generate.py --graphs --select small|medium --compare data/moviekg-v1.2.0/<size>` exits 0. Reference, seed, RDF and `data_agg.nt` equal the release on every split of `film_100` and `film_1k`, and so do the JSON file names. `film_1k` takes 133 s. `film_10k` was not rebuilt.
+
+**JSON contents are not reproduced.** 95 of 96 `film_100` JSON files differ: the release nests related entities, the rebuild flattens them, and list order differs. The published JSON is byte-identical to `json/` in the backup `/data/backups/project__data__original-input-kgi-movie` (10,000 `.json` plus `.prov` files, covering all three selections). Registering that folder as a generation input is the proposed fix; it has not been done.
 
 The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.

@@ -15,7 +15,7 @@ from typing import Mapping
 from dotenv import load_dotenv
 from tqdm import tqdm
 
-from rdflib import Graph, RDF, RDFS, OWL, SKOS, URIRef
+from rdflib import Graph, RDF, RDFS, OWL, URIRef, Literal, XSD
 
 from pyodibel.datasets.mp_mf.multipart_multisource import (
     Dataset,
@@ -161,7 +161,8 @@ DBProp_DIRECT_MAPPINGS: Mapping[str, DirectMappingType] = {
 
 DBOnto_DIRECT_MAPPINGS = {
     f"{NAMESPACE_RDFS}label": DirectMappingType.LITERAL, # rdfs:label
-    f"{NAMESPACE_FOAF}name": DirectMappingType.LITERAL, # foaf:name
+    # foaf:name is off, as in b1d8568 (2025-09-28), the code behind release 1.0.0.
+    # f"{NAMESPACE_FOAF}name": DirectMappingType.LITERAL, # foaf:name
 
 # === Film ===
     # f"{NAMESPACE_DBOnto}title": DirectMappingType.OBJECT, dbo:title
@@ -171,7 +172,8 @@ DBOnto_DIRECT_MAPPINGS = {
     f"{NAMESPACE_DBOnto}director": DirectMappingType.OBJECT, # dbo:director
     f"{NAMESPACE_DBOnto}distributor": DirectMappingType.OBJECT, # dbo:distributor
     f"{NAMESPACE_DBOnto}runtime": DirectMappingType.LITERAL, # dbo:runtime
-    f"{NAMESPACE_DBOnto}producer": DirectMappingType.LITERAL, # dbo:producer
+    # OBJECT as in b1d8568; 4ce030b (2025-10-22) changed it to LITERAL after the release.
+    f"{NAMESPACE_DBOnto}producer": DirectMappingType.OBJECT, # dbo:producer
     f"{NAMESPACE_DBOnto}budget": DirectMappingType.LITERAL, # dbo:budget
     f"{NAMESPACE_DBOnto}gross": DirectMappingType.LITERAL, # dbo:gross
     f"{NAMESPACE_DBOnto}genre": DirectMappingType.LITERAL, # dbo:genre
@@ -219,9 +221,17 @@ def generate_rdf(entity_list, input_store: FileHashStore2, output_dir, mappings,
         return "http://kg.org/resource/" + hashlib.md5(uri.encode()).hexdigest()
 
         
-    def __copy_label_to_skos_alt_label(graph: Graph):
-        for s, _, l in graph.triples((None, RDFS.label, None)):
-            graph.add((s, SKOS.altLabel, l))
+    def __cast_literals_to_range(graph: Graph, ontology) -> Graph:
+        # Release 1.0.0 types currency values such as dbo:budget as xsd:double, the
+        # ontology range, with the DBpedia lexical form unchanged. The 2025 code that
+        # did this is not in Git; this reconstructs the rule from the published graphs.
+        for s, p, o in list(graph):
+            if not isinstance(o, Literal) or o.datatype is None or str(o.datatype).startswith(str(XSD)):
+                continue
+            _, range_ = ontology.get_domain_range(str(p))
+            if range_ and range_.startswith(str(XSD)):
+                graph.remove((s, p, o))
+                graph.add((s, p, Literal(str(o), datatype=URIRef(range_))))
         return graph
 
 
@@ -237,13 +247,16 @@ def generate_rdf(entity_list, input_store: FileHashStore2, output_dir, mappings,
         graph.parse(os.path.join(tempdir, file), format="nt")
 
         graph = replace_to_namespace(graph, clusters, "http://kg.org/ontology/")
+        # Before ns_mapping: the RDF sources move predicates out of http://kg.org/ontology/.
+        graph = __cast_literals_to_range(graph, ontology)
         graph = replace_with_func_on_namespace(graph, __generat_hashed_shade, "http://dbpedia.org/resource/")
 
         for old_namespace, new_namespace in ns_mapping.items():
             graph = replace_namespace(graph, old_namespace, new_namespace)
         
         graph = enrich_type_information(graph, ontology)
-        graph = __copy_label_to_skos_alt_label(graph) # skos:altLabel for provenance can be removed for comparison
+        # Release 1.0.0 also copied rdfs:label to skos:altLabel here. Releases 1.1.0 and
+        # 1.2.0 are 1.0.0 without those triples, so they are no longer added.
         graph.serialize(os.path.join(output_dir, file), format="nt")
     
     shutil.rmtree(tempdir)
@@ -343,7 +356,11 @@ def bundle_json_source(bundle: KGBundle, entity_selection, entity_acq_dir):
         if not os.path.exists(input_file):
             missing_files.append(hash)
             continue
-        if os.path.getsize(input_file) == 2: # can conain emtpy {}
+        with open(input_file, "r", encoding="utf-8") as f:
+            document = json.load(f)
+        # Entities without data, such as the `__1` section duplicates, are written as
+        # {} or null. Release 1.2.0 has no JSON file for them.
+        if document in (None, {}):
             empty_files.append(hash)
             continue
         shutil.copy(input_file, output_file)

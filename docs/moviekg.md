@@ -121,7 +121,7 @@ Seed IRIs use `http://kg.org/resource/` and `http://kg.org/ontology/`. The RDF s
 
 ## Limitations
 
-- A `film_100` graph rebuild (`--graphs`) does not match Zenodo 1.2.0. Indexes and abstracts do. Rebuilt reference and seed match each other. The rebuilt graphs add `skos:altLabel` and `foaf:name`, and `producer`, `budget` and `gross` triples differ from the published files. Each split also writes one JSON file the release does not have.
+- Since 2026-12-11, a graph rebuild (`--graphs`) of `film_100` and `film_1k` matches Zenodo 1.2.0 as triple sets: reference, seed, RDF and `data_agg.nt` on every split, plus JSON file names. See [MovieKG reproduction](moviekg-reproduction.md#graph-rebuild-2026-12-11). `film_10k` has not been rebuilt. JSON **contents** are not reproduced: the release copied pre-built JSON that is not among the registered inputs.
 - The published ontology matches `ontology/movie-ontology.ttl` (`this:product` commented out). It does not match `ontology/movie-ontology-zenodo.ttl` from the older backup, where `this:product` is active.
 - `master_entities.csv` has a blank line after every URI. The rebuild does not. Comparison uses the URI set.
 - Four `film_100` URIs are DBpedia section duplicates ending in `__1` and have no abstract. The published text splits omit them.
