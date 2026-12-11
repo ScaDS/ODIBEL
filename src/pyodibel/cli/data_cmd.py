@@ -129,3 +129,28 @@ def log_cmd(dataset_dir: str):
         changes = f"+{c['added']} -{c['removed']} ~{c['modified']}"
         click.echo(f"v{number}  {entry['created']}  {entry['files']} files  {changes}" + (f"  [{tags}]" if tags else ""))
         click.echo(f"     {entry['message']}")
+
+
+@data_group.command("no-seed-entities")
+@click.argument("bench_dir", type=click.Path(exists=True, file_okay=False))
+@click.option(
+    "--output",
+    "output_dir",
+    required=True,
+    type=click.Path(file_okay=False),
+    help="Root for the derived files; the split layout of BENCH_DIR is kept.",
+)
+def no_seed_entities_cmd(bench_dir: str, output_dir: str):
+    """Write split_<n>/kg/reference/meta/verified_entities_no_seed.csv for n >= 1.
+
+    BENCH_DIR is a multipart multi-source bundle such as film_100. Rows that
+    also appear in split 0 are removed. Existing files are not replaced.
+    """
+    from pyodibel.datasets.mp_mf.eval_gold import write_no_seed_entities
+
+    try:
+        written = write_no_seed_entities(bench_dir, output_dir)
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    for path in written:
+        click.echo(path)
