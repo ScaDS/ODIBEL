@@ -19,6 +19,11 @@ source:
     doi: https://doi.org/10.5281/zenodo.17246357
     ontology_sha256: a645fb81297f5a3c08e9b7981eb293b84ad594ee2d48064817cdb7f49b44d3ea
     older_local_backup: /data/backups/project__data__movie_zenodo_v1/datasets
+  json:
+    local_origin: /data/backups/project__data__original-input-kgi-movie/json2
+    note: "json in that backup is a symlink to json2. Files dated 2025-10-30."
+    copied_at: "2026-12-13"
+    added_in_version: 2
 files:
   ontology/movie-ontology.ttl: "KGpipe movie ontology at commit 7af7320a. Apache-2.0. this:product is commented out. This is the ontology in Zenodo 1.2.0."
   ontology/movie-ontology-zenodo.ttl: "Older local backup. Same text as the KGpipe file except this:product is active. Not the ontology shipped in Zenodo 1.2.0."
@@ -27,6 +32,7 @@ files:
   selections/film_1k.txt: "1000 film URIs. Original name selection_1k_dbpedia_film. Size medium, subset size 250."
   selections/film_10k.txt: "10000 film URIs. Original name selection_10k_dbpedia_film. Size large, subset size 2500."
   text/: "9831 abstracts, 3707620 bytes. Filename is md5(dbpedia URI) plus .txt. Original directory abstracts/."
+  json/: "10000 pre-built JSON documents plus 10000 .prov files (JSONPath to DBpedia URI), 31964791 bytes. Filename is md5(URI) plus .json/.prov. Covers every URI of film_100, film_1k and film_10k. The published film_100 JSON files are byte-identical copies; generate.py copies them instead of building JSON. The builder that made them is not in Git."
   reference/: "71247 per-entity N-Triples files, 1941420441 bytes. Filename is md5(URI) plus .nt (FileHashStore2). Original directory dbpedia/."
   dumps/dbpedia.nt: "Flat N-Triples, 1941420441 bytes, same size as reference/. The file begins with the East_Los_Angeles and Lymari_Nadal reference files in full. Original name dbpedia.nt."
   dumps/dbpedia_o_clean.nt: "1119978 triples. Ontology-filtered extract. Original name dbpedia_o_clean.nt."
@@ -57,11 +63,11 @@ coverage:
 limitations:
   - "DBpedia release, download URL and dump date are not recorded in the backup. This is not a named DBpedia release."
   - "The backup directories wikidata/ and abs_long/ were empty and were not copied."
-  - "JSON documents are intermediate output, not an acquisition input. generate.py builds them from reference/ and they are not stored in this snapshot."
+  - "JSON documents are generator output, not acquisition data. Version 2 stores the 2025 output in json/ because the code that built it is not in Git and a rebuild from reference/ does not match the release (it flattens nested entities)."
   - "Four film_100 URIs are DBpedia section duplicates ending in __1 and have no reference file and no abstract: Derby_Day_(1952_film)__Derby_Day__1, Werewolf_of_London__Werewolf_of_London__1, A_Study_in_Terror__A_Study_in_Terror__1, Cléo_from_5_to_7__Cléo_from_5_to_7__1. The published film_100 text splits omit those four."
   - "dumps/dbpedia.nt has the same byte count as reference/ and the same leading entity blocks. A full concatenation check was not run."
   - "The Zenodo 1.2.0 ontology is ontology/movie-ontology.ttl, where this:product is commented out (sha256 a645fb81…d3ea). ontology/movie-ontology-zenodo.ttl is an older backup where this:product is active (sha256 ac274de7…a526)."
-  - "RDF, seed and JSON regeneration uses pyodibel.operations.rdf and kgcore.api.ontology (Python 3.12). Exact bundle reproduction is not claimed."
+  - "RDF, seed and JSON regeneration uses pyodibel.operations.rdf and kgcore.api.ontology (Python 3.12). Since 2026-12-13 a film_100 rebuild has the same lines as Zenodo 1.2.0 in every file it writes; line order differs. Not generated: verified_matches.csv (seed and RDF), verified_entities.csv (RDF), verified_relation_matches.json (JSON). provenance.json keys hold the local input path instead of the 2025 one. See docs/moviekg-reproduction.md."
   - "The Zenodo bundle and the copies under /data/backups were not modified."
   - "DBpedia-derived files are recorded as CC-BY-SA-3.0. Wikipedia text is also under GFDL; that dual license is not a second SPDX id here. The ontology files are Apache-2.0 (KGpipe)."
   - "Payload files stay out of Git."

@@ -1,6 +1,6 @@
 odibel: '0.1'
 labels:
-  stable: 1
+  stable: 2
 versions:
 - version: 1
   parent: null
@@ -11,5 +11,16 @@ versions:
   bytes: 4058819044
   changes:
     added: 81089
+    removed: 0
+    modified: 0
+- version: 2
+  parent: 1
+  created: '2026-12-13T21:54:56+01:00'
+  message: Add the 2025 pre-built JSON documents (json/) that Zenodo 1.2.0 copied unchanged.
+  sha256: b262c27a2233954aad8fbb1e552be0cd05e1111d51506ccb00e09b04b0db559c
+  files: 101089
+  bytes: 4090783835
+  changes:
+    added: 20000
     removed: 0
     modified: 0
