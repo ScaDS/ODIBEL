@@ -121,7 +121,7 @@ Seed IRIs use `http://kg.org/resource/` and `http://kg.org/ontology/`. The RDF s
 
 ## Limitations
 
-- Since 2026-12-11, a graph rebuild (`--graphs`) of `film_100` and `film_1k` matches Zenodo 1.2.0 as triple sets: reference, seed, RDF and `data_agg.nt` on every split, plus JSON file names. See [MovieKG reproduction](moviekg-reproduction.md#graph-rebuild-2026-12-11). `film_10k` has not been rebuilt. JSON **contents** are not reproduced: the release copied pre-built JSON that is not among the registered inputs.
+- Since 2026-12-13, a `film_100` rebuild (`--graphs`) writes the same lines as Zenodo 1.2.0 in every file it produces; only the line order differs. JSON is copied from `json/` of `moviekg-generation-inputs` version 2. Not reproduced: `provenance.json` key paths, and the `verified_matches.csv`, RDF `verified_entities.csv` and `verified_relation_matches.json` files, which `generate.py` does not write. See [MovieKG reproduction](moviekg-reproduction.md#graph-rebuild-2026-12-13).
 - The published ontology matches `ontology/movie-ontology.ttl` (`this:product` commented out). It does not match `ontology/movie-ontology-zenodo.ttl` from the older backup, where `this:product` is active.
 - `master_entities.csv` has a blank line after every URI. The rebuild does not. Comparison uses the URI set.
 - Four `film_100` URIs are DBpedia section duplicates ending in `__1` and have no abstract. The published text splits omit them.

@@ -2,7 +2,7 @@
 
 Issue: [#12](https://github.com/ScaDS/ODIBEL/issues/12). Recorded 2026-12-02 at `7eb3890` (worktree dirty). CPython 3.12.11. The published files were not modified.
 
-**Result:** indexes, abstracts and the ontology of `film_100`, `film_1k` and `film_10k` match a rebuild from `moviekg-generation-inputs`. On `film_100`, the published seed and reference graphs are the same triple set. The RDF source, after its per-split namespace is rewritten to the seed namespace, is that set minus 42–48 `rdf:type` triples. Reference, seed, RDF and JSON were not regenerated. Update 2026-12-11: the graphs are now rebuilt exactly for `film_100` and `film_1k` (see the last section).
+**Result:** indexes, abstracts and the ontology of `film_100`, `film_1k` and `film_10k` match a rebuild from `moviekg-generation-inputs`. On `film_100`, the published seed and reference graphs are the same triple set. The RDF source, after its per-split namespace is rewritten to the seed namespace, is that set minus 42–48 `rdf:type` triples. Reference, seed, RDF and JSON were not regenerated. Update 2026-12-13: a rebuild now writes the same lines as the release in every file it produces (see "Graph rebuild (2026-12-13)").
 
 ## Inputs and the published copy
 
@@ -82,20 +82,32 @@ Each split writes one JSON file the release does not have, and omits none of the
 
 `generate.py` adds `skos:altLabel` while post-processing. The published graphs contain none. `movie.conf` is still not read. Exact bundle reproduction is not claimed.
 
-## Graph rebuild (2026-12-11)
+## Graph rebuild (2026-12-13)
 
-**Cause of the 2026-12-02 mismatch.** Release 1.0.0 was generated with `generate.py` close to `b1d8568` (2025-09-28). In that version `dbo:producer` is an OBJECT mapping and `foaf:name` is commented out of `DBOnto_DIRECT_MAPPINGS`. Commit `4ce030b` (2025-10-22, "cleaning inc-movie-kg") changed `producer` to LITERAL and turned `foaf:name` back on. Releases 1.1.0 and 1.2.0 are 1.0.0 without its `skos:altLabel` triples. This holds as triple sets for seed, reference and RDF on all `film_100` splits, compared against the local 1.0.0 and 1.2.0 extracts in KGpipe `experiments/moviekg/data/`.
+**Cause of the 2026-12-02 mismatch.** Release 1.0.0 was generated with `generate.py` close to `b1d8568` (2025-09-28). In that version `dbo:producer` is an OBJECT mapping and `foaf:name` is commented out of `DBOnto_DIRECT_MAPPINGS`. Commit `4ce030b` (2025-10-22, "cleaning inc-movie-kg") changed `producer` to LITERAL and turned `foaf:name` back on. Releases 1.1.0 and 1.2.0 are 1.0.0 without its `skos:altLabel` triples. This holds as line sets for seed, reference and RDF on all `film_100` splits, compared against the local 1.0.0 and 1.2.0 extracts in KGpipe `experiments/moviekg/data/`.
+
+**Datatypes.** Per-entity files (`data/<md5>.nt`) keep DBpedia's currency datatypes (`usDollar`, `indianRupee`, `poundSterling`, `canadianDollar`). In every `data.nt` those datatype IRIs are replaced by `xsd:double` as text, with the lexical form unchanged ("1.2E8"). For each `film_100` split and part, `data.nt` equals the line union of its per-entity files after that substitution. `data_agg.nt` is the line union of the previous split's `data_agg.nt` and this `data.nt`. The 2025 code that did this is not in Git. rdflib 7 cannot be used for the step: it rewrites `xsd:double` lexical forms ("120000000.0") when it builds and when it parses them.
 
 **Changes to `generate.py`:**
 
 1. `foaf:name` is off in `DBOnto_DIRECT_MAPPINGS`.
 2. `dbo:producer` is OBJECT.
 3. `skos:altLabel` is no longer added.
-4. Literals with a non-XSD datatype are retyped to the ontology range, keeping the lexical form. This turns DBpedia currency types such as `usDollar` into `xsd:double`. The rule runs before the RDF namespace rewrite. Both acquisition backups have `usDollar`, and the 2025 code that converted it is not in Git, so this rule is reconstructed from the published graphs.
-5. JSON documents that are `null` (the four `__1` duplicates) are skipped, like `{}`.
+4. `write_bundle_graph` writes `data.nt` with the datatype substitution. `write_aggregate_lines` builds `data_agg.nt` as a text union.
+5. JSON is copied from `moviekg-generation-inputs/json/` when that folder exists (version 2 of the dataset). Otherwise it is built, as before, and does not match the release.
+6. JSON documents that are `null` (the four `__1` duplicates) are skipped, like `{}`.
 
-**Result.** `generate.py --graphs --select small|medium --compare data/moviekg-v1.2.0/<size>` exits 0. Reference, seed, RDF and `data_agg.nt` equal the release on every split of `film_100` and `film_1k`, and so do the JSON file names. `film_1k` takes 133 s. `film_10k` was not rebuilt.
+**Result.** Command: `generate.py --graphs --select small --compare data/moviekg-v1.2.0/film_100`; exit 0. Every file the rebuild writes was then compared with the release by its set of non-empty lines:
 
-**JSON contents are not reproduced.** 95 of 96 `film_100` JSON files differ: the release nests related entities, the rebuild flattens them, and list order differs. The published JSON is byte-identical to `json/` in the backup `/data/backups/project__data__original-input-kgi-movie` (10,000 `.json` plus `.prov` files, covering all three selections). Registering that folder as a generation input is the proposed fix; it has not been done.
+| Outcome | Files |
+| --- | ---: |
+| Byte-identical | 863 |
+| Same lines, other order (rdflib output order) | 2,902 |
+| Different content | 4 (`sources/json/meta/provenance.json`) |
+| Only in the release | 16 |
+
+The four `provenance.json` files hold the same entries. Only the key prefix differs: the release has `/home/marvin/project/data/work/json/<md5>`, the rebuild the local input path. The 16 files that exist only in the release are not written by `generate.py`: `kg/seed/meta/verified_matches.csv`, `sources/rdf/meta/verified_matches.csv` and `verified_entities.csv`, and `sources/json/meta/verified_relation_matches.json` on each split. Their generator is not in Git.
+
+`film_1k` (`--select medium`, exit 0): 7,664 files byte-identical, 27,524 with the same lines in another order, and the same four `provenance.json` files. Only the release has the same 16 metadata files as for `film_100`, plus the evaluation files Zenodo 1.2.0 ships for `film_1k` and `film_10k` but not for `film_100`: per split `kg/reference/data_agg_eval_noo.nt`, `meta/verified_entities_no_seed.csv`, `meta/verified_entities_sp0.csv` and `meta/verified_entities_sp0.csv.sort` (`film_10k` split 3 also has `data_agg_eval_noo2.nt`). `verified_entities_sp0.csv` is split 0's list, and `header + comm -23` of the sorted lists reproduces `verified_entities_no_seed.csv` byte for byte. `pyodibel data no-seed-entities` gives the same output. `data_agg_eval_noo.nt` is `kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types` (equal triple sets on `film_1k` and `film_10k`). `film_10k` was not rebuilt.
 
 The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.

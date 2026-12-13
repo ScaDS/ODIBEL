@@ -15,7 +15,7 @@ from typing import Mapping
 from dotenv import load_dotenv
 from tqdm import tqdm
 
-from rdflib import Graph, RDF, RDFS, OWL, URIRef, Literal, XSD
+from rdflib import Graph, RDF, RDFS, OWL, URIRef
 
 from pyodibel.datasets.mp_mf.multipart_multisource import (
     Dataset,
@@ -221,18 +221,6 @@ def generate_rdf(entity_list, input_store: FileHashStore2, output_dir, mappings,
         return "http://kg.org/resource/" + hashlib.md5(uri.encode()).hexdigest()
 
         
-    def __cast_literals_to_range(graph: Graph, ontology) -> Graph:
-        # Release 1.0.0 types currency values such as dbo:budget as xsd:double, the
-        # ontology range, with the DBpedia lexical form unchanged. The 2025 code that
-        # did this is not in Git; this reconstructs the rule from the published graphs.
-        for s, p, o in list(graph):
-            if not isinstance(o, Literal) or o.datatype is None or str(o.datatype).startswith(str(XSD)):
-                continue
-            _, range_ = ontology.get_domain_range(str(p))
-            if range_ and range_.startswith(str(XSD)):
-                graph.remove((s, p, o))
-                graph.add((s, p, Literal(str(o), datatype=URIRef(range_))))
-        return graph
 
 
     tempdir = tempfile.mkdtemp()
@@ -247,8 +235,6 @@ def generate_rdf(entity_list, input_store: FileHashStore2, output_dir, mappings,
         graph.parse(os.path.join(tempdir, file), format="nt")
 
         graph = replace_to_namespace(graph, clusters, "http://kg.org/ontology/")
-        # Before ns_mapping: the RDF sources move predicates out of http://kg.org/ontology/.
-        graph = __cast_literals_to_range(graph, ontology)
         graph = replace_with_func_on_namespace(graph, __generat_hashed_shade, "http://dbpedia.org/resource/")
 
         for old_namespace, new_namespace in ns_mapping.items():
@@ -305,6 +291,32 @@ def bundle_text_source(bundle: SourceBundle, entity_selection, entity_acq_dir):
     bundle.meta.set_links([LinksRow(doc_id=hash+".txt", entity_id=uri, entity_type="http://kg.org/ontology/Film", dataset="dataset") for uri, hash in verfied_uris])
 
 
+_DBPEDIA_DATATYPE = re.compile(r"<http://dbpedia\.org/datatype/[^>]+>")
+_XSD_DOUBLE = "<http://www.w3.org/2001/XMLSchema#double>"
+
+
+def write_bundle_graph(graph: Graph, path: Path) -> None:
+    """Write a bundle's data.nt the way release 1.0.0 did.
+
+    Per-entity files keep DBpedia's datatypes (usDollar, poundSterling, ...). In
+    data.nt every DBpedia datatype IRI is replaced by xsd:double as text, so the
+    lexical form stays as published ("1.2E8", not rdflib's "120000000.0"). The
+    2025 code is not in Git; this rule reproduces every published film_100 data.nt
+    as a line set.
+    """
+    text = graph.serialize(format="nt")
+    Path(path).write_text(_DBPEDIA_DATATYPE.sub(_XSD_DOUBLE, text), encoding="utf-8")
+
+
+def write_aggregate_lines(previous: Path, current: Path, path: Path) -> None:
+    """data_agg.nt: line union of the previous split's data_agg.nt and this data.nt.
+
+    Text-level, because re-parsing xsd:double with rdflib rewrites the lexical form.
+    """
+    lines = previous.read_text(encoding="utf-8").splitlines() + current.read_text(encoding="utf-8").splitlines()
+    Path(path).write_text("".join(f"{line}\n" for line in dict.fromkeys(lines) if line.strip()), encoding="utf-8")
+
+
 def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, split_id):
     _need_ontology()
 
@@ -324,7 +336,7 @@ def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, spl
         if file.endswith(".nt"):
             graph.parse(os.path.join(bundle.data.dir, file), format="nt")
 
-    graph.serialize(bundle.root / "data.nt", format="nt")
+    write_bundle_graph(graph, bundle.root / "data.nt")
 
     entities_with_types = {}
     for s, _, t in graph.triples((None, RDF.type, None)):
@@ -395,14 +407,14 @@ def bundle_reference(bundle: KGBundle, entity_selection, input_store: FileHashSt
 
     
 
-    graph.serialize(bundle.root / "data.nt", format="nt")
+    write_bundle_graph(graph, bundle.root / "data.nt")
     if split_id == 0:
-        graph.serialize(bundle.root / "data_agg.nt", format="nt")
+        shutil.copy(bundle.root / "data.nt", bundle.root / "data_agg.nt")
     else:
         # agg with previous split
         previouse_reference_data = bundle.root / ".." / ".." / ".." / f"split_{split_id-1}" / "kg/reference/data_agg.nt"
-        graph.parse(previouse_reference_data, format="nt")
-        graph.serialize(bundle.root / "data_agg.nt", format="nt")
+        write_aggregate_lines(previouse_reference_data, bundle.root / "data.nt", bundle.root / "data_agg.nt")
+        graph.parse(previouse_reference_data, format="nt")  # entity list below covers all splits so far
 
     entities_with_types = {}
     for s, _, t in graph.triples((None, RDF.type, None)):
@@ -425,7 +437,7 @@ def bundle_seed(bundle: KGBundle, entity_selection, input_store):
         if file.endswith(".nt"):
             graph.parse(os.path.join(bundle.data.dir, file), format="nt")
     
-    graph.serialize(bundle.root / "data.nt", format="nt")
+    write_bundle_graph(graph, bundle.root / "data.nt")
 
     entities_with_types = {}
     for s, _, t in graph.triples((None, RDF.type, None)):
@@ -505,9 +517,15 @@ def generate_bundles(output_dir: Path | None = None, select: str | None = None, 
             cache_return_copy=False,
         )
     uris = [line.strip() for line in ENTITY_LIST_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+    built_json = False
     if "json" not in skipped:
-        json_acq = output_dir / "_json_work"
-        build_json_documents(uris, input_store, json_acq / "json")
+        if (ACQ_DIR / "json").is_dir():
+            # Registered pre-built JSON: release 1.2.0 copied these files unchanged.
+            json_acq = ACQ_DIR
+        else:
+            json_acq = output_dir / "_json_work"
+            build_json_documents(uris, input_store, json_acq / "json")
+            built_json = True
 
     subsets = generate_overlap_xyz(ENTITY_LIST_PATH, NUM_SUBSETS, OVERLAP_RATIO, SUBSET_SIZE)
     dataset = Dataset(root=output_dir)
@@ -536,7 +554,7 @@ def generate_bundles(output_dir: Path | None = None, select: str | None = None, 
             bundle_rdf_source(split.sources[SourceType.rdf], subset, input_store, idx)
         if "json" not in skipped:
             bundle_json_source(split.sources[SourceType.json], subset, json_acq.as_posix())
-    if json_acq is not None:
+    if built_json:
         shutil.rmtree(json_acq, ignore_errors=True)
     return {"select": DATASET_SELECT, "output": str(output_dir), "skipped": sorted(skipped)}
 
