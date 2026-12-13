@@ -95,3 +95,57 @@ def test_reproduce_text_bundle_matches_itself_and_detects_a_byte_change(tmp_path
     changed = moviekg.reproduce_text_bundle(third, "small", first)
     assert sum(split["text_byte_mismatches"] for split in changed["splits"]) == 1
     assert all(split["index_equal"] for split in changed["splits"])
+
+
+def test_file_inventory_levels_and_missing_files(tmp_path, moviekg):
+    pub, got = tmp_path / "pub", tmp_path / "got"
+    files = {
+        "same.txt": ("a\nb\n", "a\nb\n"),
+        "reordered.nt": (
+            "<http://kg.org/resource/a> <http://kg.org/ontology/p> <http://kg.org/resource/b> .\n"
+            "<http://kg.org/resource/a> <http://kg.org/ontology/q> \"x\" .\n",
+            "<http://kg.org/resource/a> <http://kg.org/ontology/q> \"x\" .\n"
+            "<http://kg.org/resource/a> <http://kg.org/ontology/p> <http://kg.org/resource/b> .\n",
+        ),
+        # Same triples, different whitespace: equal as graphs, not as lines.
+        "spaced.nt": (
+            "<http://kg.org/resource/a> <http://kg.org/ontology/p> \"x\" .\n",
+            "<http://kg.org/resource/a>  <http://kg.org/ontology/p>  \"x\" .\n",
+        ),
+        # Same rows, one value quoted: equal as CSV rows, not as lines.
+        "rows.csv": ("h1,h2\n1,2\n3,4\n", 'h1,h2\n"3",4\n1,2\n'),
+        "doc.json": ('{"a": 1, "b": [1, 2]}', '{"b": [1, 2],\n "a": 1}'),
+        "meta/provenance.json": (
+            '{"/old/machine/json/abc": {"$": "x"}}',
+            '{"data/moviekg-generation-inputs/json/abc": {"$": "x"}}',
+        ),
+        "changed.csv": ("h\n1\n", "h\n2\n"),
+        "missing.nt": ("<http://a> <http://b> <http://c> .\n", None),
+    }
+    for name, (published, rebuilt) in files.items():
+        (pub / name).parent.mkdir(parents=True, exist_ok=True)
+        (pub / name).write_text(published, encoding="utf-8")
+        if rebuilt is not None:
+            (got / name).parent.mkdir(parents=True, exist_ok=True)
+            (got / name).write_text(rebuilt, encoding="utf-8")
+    (got / "extra.txt").write_text("only rebuilt\n", encoding="utf-8")
+
+    report = moviekg.compare_file_inventory(got, pub)
+
+    assert report["published_files"] == 8 and report["rebuilt_files"] == 8
+    assert report["only_published"] == ["missing.nt"]
+    assert report["only_rebuilt"] == ["extra.txt"]
+    assert report["levels"] == {
+        "bytes": 1, "lines": 1, "graph": 1, "rows": 1, "json": 1, "json_key_names": 1, "differs": 1,
+    }
+    assert report["examples"]["differs"] == ["changed.csv"]
+    assert report["examples"]["json_key_names"] == ["meta/provenance.json"]
+
+
+def test_rdf_namespace_is_normalised_for_graph_equivalence(tmp_path, moviekg):
+    a, b = tmp_path / "a.nt", tmp_path / "b.nt"
+    a.write_text("<http://kg.org/rdf/2/resource/x> <http://kg.org/rdf/2/ontology/p> \"1\" .\n", encoding="utf-8")
+    b.write_text("<http://kg.org/resource/x>  <http://kg.org/ontology/p> \"1\" .\n", encoding="utf-8")
+    assert moviekg.file_equivalence(a, b) == "graph"
+    b.write_text("<http://kg.org/resource/x> <http://kg.org/ontology/p> \"2\" .\n", encoding="utf-8")
+    assert moviekg.file_equivalence(a, b) == "differs"

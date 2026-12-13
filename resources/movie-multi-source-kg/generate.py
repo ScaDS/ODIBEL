@@ -991,6 +991,80 @@ def compare_existing_text(rebuilt: Path, published: Path) -> list[dict]:
     return rows
 
 
+# Order of the inventory levels, strictest first. A file counts at the first level it meets.
+EQUIVALENCE_LEVELS = ("bytes", "lines", "graph", "rows", "json", "json_key_names")
+
+
+def _sorted_lines(path: Path) -> list[bytes]:
+    return sorted(line for line in path.read_bytes().splitlines() if line.strip())
+
+
+def _csv_rows(path: Path) -> tuple[list[str], list[tuple]]:
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    return (rows[0] if rows else []), sorted(tuple(row) for row in rows[1:])
+
+
+def _json_key_names(value):
+    """Reduce mapping keys that are file paths to their last component (``provenance.json``)."""
+    if isinstance(value, dict):
+        return {(key.rsplit("/", 1)[-1] if "/" in key else key): _json_key_names(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_key_names(item) for item in value]
+    return value
+
+
+def file_equivalence(rebuilt: Path, published: Path) -> str:
+    """The strictest level at which two files agree, or ``differs``.
+
+    ``graph`` compares N-Triples as triple sets (per-split RDF namespaces mapped
+    to the seed namespace), ``rows`` compares CSV header and row multiset,
+    ``json`` compares parsed JSON, and ``json_key_names`` compares parsed JSON
+    after reducing path keys to file names.
+    """
+    if rebuilt.read_bytes() == published.read_bytes():
+        return "bytes"
+    if _sorted_lines(rebuilt) == _sorted_lines(published):
+        return "lines"
+    suffix = published.suffix
+    if suffix == ".nt":
+        return "graph" if _graph_terms(rebuilt) == _graph_terms(published) else "differs"
+    if suffix == ".csv":
+        return "rows" if _csv_rows(rebuilt) == _csv_rows(published) else "differs"
+    if suffix == ".json":
+        got = json.loads(rebuilt.read_text(encoding="utf-8"))
+        pub = json.loads(published.read_text(encoding="utf-8"))
+        if got == pub:
+            return "json"
+        if _json_key_names(got) == _json_key_names(pub):
+            return "json_key_names"
+    return "differs"
+
+
+def compare_file_inventory(rebuilt: Path, published: Path, limit: int = 50) -> dict:
+    """Check that the rebuild has every published file and classify each common file."""
+    def listing(root: Path) -> set[str]:
+        return {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
+
+    got, pub = listing(rebuilt), listing(published)
+    levels: Counter = Counter()
+    by_level: dict[str, list[str]] = {}
+    for name in sorted(got & pub):
+        level = file_equivalence(rebuilt / name, published / name)
+        levels[level] += 1
+        by_level.setdefault(level, []).append(name)
+    return {
+        "published_files": len(pub),
+        "rebuilt_files": len(got),
+        "only_published": sorted(pub - got)[:limit],
+        "only_published_count": len(pub - got),
+        "only_rebuilt": sorted(got - pub)[:limit],
+        "only_rebuilt_count": len(got - pub),
+        "levels": {level: levels[level] for level in (*EQUIVALENCE_LEVELS, "differs") if levels[level]},
+        "examples": {level: names[:limit] for level, names in by_level.items() if level not in ("bytes", "lines")},
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Rebuild MovieKG splits from the registered inputs.")
     parser.add_argument("--select", choices=tuple(SIZES), default=os.getenv("DATASET_SELECT", "small"))
@@ -1043,6 +1117,10 @@ def main() -> None:
         if name in row
     )
     failed = failed or any(row.get("json_names_equal") is False for row in graphs)
+    if not skipped:
+        inventory = compare_file_inventory(args.output, args.compare)
+        print(json.dumps({"inventory": inventory}, indent=2))
+        failed = failed or inventory["only_published_count"] > 0 or "differs" in inventory["levels"]
     if failed:
         raise SystemExit(1)
 
