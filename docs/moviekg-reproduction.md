@@ -96,18 +96,19 @@ Each split writes one JSON file the release does not have, and omits none of the
 4. `write_bundle_graph` writes `data.nt` with the datatype substitution. `write_aggregate_lines` builds `data_agg.nt` as a text union.
 5. JSON is copied from `moviekg-generation-inputs/json/` when that folder exists (version 2 of the dataset). Otherwise it is built, as before, and does not match the release.
 6. JSON documents that are `null` (the four `__1` duplicates) are skipped, like `{}`.
+7. Gold metadata. `kg/seed/meta/verified_matches.csv` of split *i* lists every IRI that is in the verified entities of seed *i* and seed *j*, for each *j* ≠ *i*, typed from split *i*. Seeds keep the md5 IRI in every split, so shared IRIs are the overlap. `sources/rdf/meta/verified_matches.csv` has the same rows with `split_<i>/kg/rdf` and the `kg.org/rdf/<i>/resource/` namespace on the left. `sources/rdf/meta/verified_entities.csv` lists the typed RDF subjects, with the IRI as label (a commented-out line in `bundle_rdf_source`). `sources/json/meta/verified_relation_matches.json` maps the local name of each mapped `dbo:` property to `http://kg.org/ontology/<name>`.
 
-**Result.** Command: `generate.py --graphs --select small --compare data/moviekg-v1.2.0/film_100`; exit 0. Every file the rebuild writes was then compared with the release by its set of non-empty lines:
+**Result.** Command: `generate.py --graphs --select small|medium --compare data/moviekg-v1.2.0/<size>`; exit 0. Every file the rebuild writes was then compared with the release by its set of non-empty lines:
 
-| Outcome | Files |
-| --- | ---: |
-| Byte-identical | 863 |
-| Same lines, other order (rdflib output order) | 2,902 |
-| Different content | 4 (`sources/json/meta/provenance.json`) |
-| Only in the release | 16 |
+| Outcome | `film_100` | `film_1k` |
+| --- | ---: | ---: |
+| Byte-identical | 835 | 7,631 |
+| Same lines, other order (rdflib output order) | 2,946 | 27,565 |
+| Different content | 4 | 12 |
+| Only in the release | 0 | 15 |
 
-The four `provenance.json` files hold the same entries. Only the key prefix differs: the release has `/home/marvin/project/data/work/json/<md5>`, the rebuild the local input path. The 16 files that exist only in the release are not written by `generate.py`: `kg/seed/meta/verified_matches.csv`, `sources/rdf/meta/verified_matches.csv` and `verified_entities.csv`, and `sources/json/meta/verified_relation_matches.json` on each split. Their generator is not in Git.
+The four `provenance.json` files hold the same entries. Only the key prefix differs: the release has `/home/marvin/project/data/work/json/<md5>`, the rebuild the local input path. On `film_1k`, the eight `verified_matches.csv` files list the same pairs. In 34 rows (17 seed rows and the same 17 RDF rows) the entity has two `rdf:type`s in the seed graph, and the release chose the other one. That choice came from unordered iteration and cannot be reproduced.
 
-`film_1k` (`--select medium`, exit 0): 7,664 files byte-identical, 27,524 with the same lines in another order, and the same four `provenance.json` files. Only the release has the same 16 metadata files as for `film_100`, plus the evaluation files Zenodo 1.2.0 ships for `film_1k` and `film_10k` but not for `film_100`: per split `kg/reference/data_agg_eval_noo.nt`, `meta/verified_entities_no_seed.csv`, `meta/verified_entities_sp0.csv` and `meta/verified_entities_sp0.csv.sort` (`film_10k` split 3 also has `data_agg_eval_noo2.nt`). `verified_entities_sp0.csv` is split 0's list, and `header + comm -23` of the sorted lists reproduces `verified_entities_no_seed.csv` byte for byte. `pyodibel data no-seed-entities` gives the same output. `data_agg_eval_noo.nt` is `kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types` (equal triple sets on `film_1k` and `film_10k`). `film_10k` was not rebuilt.
+The 15 `film_1k` files that only the release has are evaluation files that Zenodo 1.2.0 ships for `film_1k` and `film_10k` but not for `film_100`. Per split they are `kg/reference/data_agg_eval_noo.nt`, `meta/verified_entities_no_seed.csv`, `meta/verified_entities_sp0.csv` and `meta/verified_entities_sp0.csv.sort` (`film_10k` split 3 also has `data_agg_eval_noo2.nt`). `verified_entities_sp0.csv` is split 0's list, and `header + comm -23` of the sorted lists reproduces `verified_entities_no_seed.csv` byte for byte. `pyodibel data no-seed-entities` gives the same output. `data_agg_eval_noo.nt` is `kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types` (equal triple sets on `film_1k` and `film_10k`). `film_10k` was not rebuilt.
 
 The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.

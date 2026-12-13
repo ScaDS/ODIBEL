@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import csv
 import json
 import re
 import shutil
@@ -22,6 +23,7 @@ from pyodibel.datasets.mp_mf.multipart_multisource import (
     EntitiesRow,
     KGBundle,
     LinksRow,
+    MatchesRow,
     SourceBundle,
     SourceType,
 )
@@ -317,6 +319,61 @@ def write_aggregate_lines(previous: Path, current: Path, path: Path) -> None:
     Path(path).write_text("".join(f"{line}\n" for line in dict.fromkeys(lines) if line.strip()), encoding="utf-8")
 
 
+def write_relation_matches(path: Path) -> None:
+    """JSON keys are the local names of the mapped DBpedia properties; values are the target IRIs."""
+    names = sorted(
+        uri.rsplit("/", 1)[1]
+        for uri in DBOnto_DIRECT_MAPPINGS
+        if uri.startswith(NAMESPACE_DBOnto)
+    )
+    with open(path, "w") as f:
+        json.dump({name: f"http://kg.org/ontology/{name}" for name in names}, f, indent=4)
+
+
+def _read_entity_types(path: Path) -> dict[str, str]:
+    with open(path, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    return {row["entity_id"]: row["entity_type"] for row in rows}
+
+
+def set_verified_matches(dataset: Dataset, num_splits: int, with_rdf: bool) -> None:
+    """Gold entity matches between the seeds of every pair of splits.
+
+    Seed entities keep the md5 IRI in every split, so a match is an IRI listed in
+    the verified entities of both seeds. Rows are typed from split i. The RDF
+    source of split i gets the same rows with its own resource namespace on the
+    left. Entities with two rdf:types may carry the other type in the release.
+    """
+    types = {
+        i: _read_entity_types(dataset.splits[f"split_{i}"].kg_seed.root / "meta" / "verified_entities.csv")
+        for i in range(num_splits)
+    }
+    for i in range(num_splits):
+        rows = [
+            MatchesRow(
+                left_dataset=f"split_{i}/kg/seed",
+                right_dataset=f"split_{j}/kg/seed",
+                left_id=uri,
+                right_id=uri,
+                entity_type=types[i][uri],
+            )
+            for j in range(num_splits)
+            if j != i
+            for uri in types[i]
+            if uri in types[j]
+        ]
+        split = dataset.splits[f"split_{i}"]
+        split.kg_seed.meta.set_matches(rows)
+        if with_rdf:
+            split.sources[SourceType.rdf].meta.set_matches([
+                row.model_copy(update={
+                    "left_dataset": f"split_{i}/kg/rdf",
+                    "left_id": row.left_id.replace("http://kg.org/resource/", f"http://kg.org/rdf/{i}/resource/", 1),
+                })
+                for row in rows
+            ])
+
+
 def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, split_id):
     _need_ontology()
 
@@ -342,7 +399,8 @@ def bundle_rdf_source(bundle, entity_selection, input_store: FileHashStore2, spl
     for s, _, t in graph.triples((None, RDF.type, None)):
         entities_with_types[str(s)] = str(t)
     
-    # bundle.meta.set_entities([EntitiesRow(entity_id=uri, entity_label=uri, entity_type=entities_with_types[uri], dataset="dataset") for uri in entities_with_types])
+    # As published: the label column repeats the IRI. An entity with two types gets one of them.
+    bundle.meta.set_entities([EntitiesRow(entity_id=uri, entity_label=uri, entity_type=entities_with_types[uri], dataset="dataset") for uri in entities_with_types])
 
 def bundle_json_source(bundle: KGBundle, entity_selection, entity_acq_dir):
     _need_ontology()
@@ -385,6 +443,8 @@ def bundle_json_source(bundle: KGBundle, entity_selection, entity_acq_dir):
 
     with open(bundle.root/ "meta" / "provenance.json", "w") as f:
         json.dump(file_prov, f, indent=4)
+
+    write_relation_matches(bundle.root / "meta" / "verified_relation_matches.json")
 
     # TODO use from seed split instead
     # bundle.meta.set_entities([EntitiesRow(entity_id=uri, entity_label=uri, entity_type="http://kg.org/ontology/Film", dataset="dataset") for uri, _ in verfied_uris])
@@ -554,6 +614,8 @@ def generate_bundles(output_dir: Path | None = None, select: str | None = None, 
             bundle_rdf_source(split.sources[SourceType.rdf], subset, input_store, idx)
         if "json" not in skipped:
             bundle_json_source(split.sources[SourceType.json], subset, json_acq.as_posix())
+    if "seed" not in skipped:
+        set_verified_matches(dataset, len(subsets), with_rdf="rdf" not in skipped)
     if built_json:
         shutil.rmtree(json_acq, ignore_errors=True)
     return {"select": DATASET_SELECT, "output": str(output_dir), "skipped": sorted(skipped)}
