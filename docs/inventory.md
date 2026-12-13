@@ -218,7 +218,7 @@ End-to-end generator runs were not part of this smoke test. They were run afterw
 
 Both runs cover one domain at minidump scale and make no claim about full-dump counts or runtime. The findings are reported and not fixed on this branch. `resources/movie-multi-source-kg` was not run in that smoke test.
 
-On 2026-12-02, [#12](https://github.com/ScaDS/ODIBEL/issues/12) rebuilt the MovieKG text splits from `moviekg-generation-inputs` and compared them with a local Zenodo 1.2.0 extract. Indexes and abstracts match. The extract is not registered. The write-up is [MovieKG reproduction](moviekg-reproduction.md). Reference, seed, RDF and JSON were not regenerated. The fixture test `resources/movie-multi-source-kg/test_reproduce.py` covers the text rebuild without that extract. It is not part of the `pyodibel` suite, and the alpha smoke test still does not run the MovieKG generator.
+On 2026-12-02, [#12](https://github.com/ScaDS/ODIBEL/issues/12) rebuilt the MovieKG text splits from `moviekg-generation-inputs` and compared them with a local Zenodo 1.2.0 extract. Indexes and abstracts match. The extract is not registered. The write-up is [MovieKG reproduction](moviekg-reproduction.md). Since 2026-12-13, reference, seed, RDF and JSON are regenerated too (`generate.py --graphs`). A clean-checkout `film_100` rebuild covers every published file, with graph-equal content; see the write-up. The fixture test `resources/movie-multi-source-kg/test_reproduce.py` covers the text rebuild without that extract. It is not part of the `pyodibel` suite, and the alpha smoke test still does not run the MovieKG generator.
 
 Scala `mvn test` was not run. The default `JAVA_HOME` on this machine points at Java 8; the commands above override it to 17.0.15-tem.
 

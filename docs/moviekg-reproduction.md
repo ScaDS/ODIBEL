@@ -112,3 +112,44 @@ The four `provenance.json` files hold the same entries. Only the key prefix diff
 The 15 `film_1k` files that only the release has are evaluation files that Zenodo 1.2.0 ships for `film_1k` and `film_10k` but not for `film_100`. Per split they are `kg/reference/data_agg_eval_noo.nt`, `meta/verified_entities_no_seed.csv`, `meta/verified_entities_sp0.csv` and `meta/verified_entities_sp0.csv.sort` (`film_10k` split 3 also has `data_agg_eval_noo2.nt`). `verified_entities_sp0.csv` is split 0's list, and `header + comm -23` of the sorted lists reproduces `verified_entities_no_seed.csv` byte for byte. `pyodibel data no-seed-entities` gives the same output. `data_agg_eval_noo.nt` is `kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types` (equal triple sets on `film_1k` and `film_10k`). `film_10k` (`--select large`, exit 0, 18 minutes): 60,097 files are byte-identical and 191,882 have the same lines in another order. The remaining differences are the four `provenance.json` key paths and, for entities with two `rdf:type`s, which type appears: 344 rows of the seed `verified_matches.csv` (mirrored in the RDF matches), and 15 rows of `verified_entities.csv` (4 seed rows on split 2; 5 and 6 reference rows on splits 2 and 3). The keys of every one of those files match. Only the release has the evaluation files listed above, plus `data_agg_eval.nt` and `data_agg_eval_noo2.nt` on split 3.
 
 The fixture test `resources/movie-multi-source-kg/test_reproduce.py` rebuilds a 100-URI text bundle with no published payload. It does not load the Zenodo extract, and it is not part of the `pyodibel` test suite.
+
+## Clean-checkout check (2026-12-13)
+
+This check follows the runbook ([MovieKG generation](moviekg.md)) for `film_100` in a fresh clone of `od-01-inventory` at `034da9e`, with no uncommitted changes before or after the runs. The interpreter was Python 3.12.11 from `uv sync`.
+
+**Inputs**
+- `data/moviekg-generation-inputs`: copied from a working checkout. `uv run pyodibel data verify data/moviekg-generation-inputs` re-hashed all 101,089 files against version 2 and reported `ok`.
+- `data/moviekg-v1.2.0`: extracted with `--strip-components=1` from `inc_movie_kg_datasets.tar.gz`, md5 `2c2ca731f7254cb2e4c61bb1390477db`, which is the Zenodo 1.2.0 checksum. Two older archives with the same name in `/data/backups` have other checksums and were not used.
+
+| Command | Exit | Time |
+| --- | ---: | ---: |
+| `generate.py --graphs --select small --output tmp/moviekg/film_100-graphs --compare data/moviekg-v1.2.0/film_100` | 0 | 21 s |
+| `generate.py --select small --output tmp/moviekg/film_100 --compare data/moviekg-v1.2.0/film_100` (text only) | 0 | 0.1 s |
+| `compare_release.py --published data/moviekg-v1.2.0 --select small …` | 0 | 1 s |
+| `pytest resources/movie-multi-source-kg/test_reproduce.py` (fixture, 3 tests) | 0 | 0.1 s |
+
+**Coverage.** The rebuild writes all 3,785 files of the published `film_100`. No published file is missing, and the rebuild has no extra files. The four `__1` section duplicates (see "Text, indexes, ontology") have no abstract and no JSON in either tree. That is what the generator's per-split "Missing text files: 1" and "Empty json files: 1" messages refer to.
+
+**Equivalence**
+- Graphs, compared as triple sets: reference, seed, RDF and `data_agg.nt` are equal on all four splits (1,668 / 1,708 / 1,761 / 1,664 triples in the seeds; 6,195 in `data_agg.nt` of split 3).
+- Indexes and text are equal.
+- File inventory, by level:
+
+| Level | Files |
+| --- | ---: |
+| `bytes` | 845 |
+| `lines` (same lines, other order) | 2,936 |
+| `json_key_names` | 4 |
+| `differs` | 0 |
+
+**Residual differences**
+1. The four `sources/json/meta/provenance.json` files hold the same 25 entries per split, but their keys are file paths.
+   - Release: `/home/marvin/project/data/work/json/<md5>`, a 2025 machine path.
+   - Rebuild: `data/moviekg-generation-inputs/json/<md5>`.
+   - The files are equal once the keys are reduced to `<md5>`.
+2. Line order differs in 2,936 files, because rdflib and set iteration are unordered. So the number of byte-identical files varies between runs (845 here; 835 and 832 in earlier runs). The line-level result does not.
+3. Not present in `film_100`, but present in the larger sizes:
+   - which type is chosen for entities with two `rdf:type`s (`film_1k`, `film_10k`, "Graph rebuild (2026-12-13)");
+   - the evaluation files that the release ships only for `film_1k` and `film_10k`.
+
+**Limitation.** The rebuild needs the `moviekg-generation-inputs` payload, about 4 GB, which is kept only on the local machine and its backups. Outside that machine, a clean checkout can run the fixture test but not the rebuild.
