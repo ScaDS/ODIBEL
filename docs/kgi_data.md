@@ -261,6 +261,23 @@ uv run resources/text2kgbench/sources.py \
 
 Each split also gets `meta/verified_entities.csv` under `kg/seed/` and `sources/rdf/`.
 
+## Step 5 — One domain variant with JSON source and expressible gold (`kgi_domain.py`)
+
+[`kgi_domain.py`](../resources/text2kgbench/kgi_domain.py) runs steps 3 and 4 in memory on a domain pool (`kgi-bench/ont_<stem>-en/pool.nt`), then adds:
+
+- a JSON source per split from a per-predicate mapping (`resources/text2kgbench/json_mappings/*.yaml`, schema `odibel.json-mapping/v1`). It writes one document per root-class entity, nested to `max_nesting_depth`, with root-class objects always written as labels. `sources/json/meta/` holds `provenance.json`, `verified_links.csv` and `verified_relation_matches.json`, as in MovieKG;
+- per-source expressible gold in the reference namespace: `sources/{rdf,json}/meta/expressible.nt`;
+- `coverage.json` and `coverage.md`: reference size, root entities, root-to-root links and expressible shares per split.
+
+```bash
+uv run resources/text2kgbench/kgi_domain.py \
+  data/text2kgbench-webnlg-dbo-rdf/kgi-bench/ont_11_meanoftransportation-en/pool.nt \
+  resources/text2kgbench/json_mappings/meanoftransportation.yaml \
+  data/kgi-bench-transport-1k-seeds --scope seeds          # --subset-size 250 --max-hops 1 are the defaults
+```
+
+The output is byte-identical on rerun. The Transport 1k variants and their coverage are described in [the Transport decision record](kgi-transport-decision.md#generated-1k-datasets-2026-12-14).
+
 ## End-to-end example (ontology 13 — Food)
 
 ```bash

@@ -1,0 +1,14 @@
+odibel: '0.1'
+labels: {}
+versions:
+- version: 1
+  parent: null
+  created: '2026-12-14T18:14:34+01:00'
+  message: Transport 1k, scope seeds, built by kgi_domain.py at 425c449.
+  sha256: 8096c4e8285ab031a52c9af75a9ba8f429872d49c1c28a24e2d5fb169360ecf7
+  files: 1052
+  bytes: 20175765
+  changes:
+    added: 1052
+    removed: 0
+    modified: 0

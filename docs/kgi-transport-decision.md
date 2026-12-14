@@ -56,7 +56,7 @@ In the pool, 21,044 triples (4.9% of main-entity content) link two vehicles: `re
 **Criteria, fixed before the runs:**
 1. **Domain fidelity:** predicate coverage and the share of vehicle-to-vehicle links, compared with the pool.
 2. **Control:** how far main-class and entity overlap deviate from the 0.04 design.
-3. **Source parity:** the share of the reference that the JSON source can express (see Decision 2). With `seeds` this should be close to 100%. With `reachable`, the extra vehicles' own facts are not in the JSON.
+3. **Source parity:** the share of the reference that the JSON source can express (see Decision 2). With one document per vehicle of the split, it is 99.8–100% in both scopes (see "Generated 1k datasets").
 4. **Discrimination against noise:** the difference between two pipelines (KGpipe `rdf_base` and one JSON pipeline) compared with run-to-run spread. PARIS varies between identical runs (Vehnem/KGlab#27), so each configuration runs at least 3 times.
 5. **Cost:** generation and evaluation time.
 
@@ -70,7 +70,7 @@ Record the outcome per criterion, and what would have made the other choice. The
 - The builder is `pyodibel.operations.rdf.json_export.build_recursive_json` with a per-predicate OBJECT/LITERAL mapping. It also writes `provenance.json` (JSON path to URI), `verified_links.csv` and `verified_relation_matches.json`, as `bundle_json_source` does for MovieKG.
 - The Transport mapping is new and documented here once fixed. It does not need to match MovieKG's JSON, which came from code that is not in Git.
 
-**Coverage.** In MovieKG, JSON covers the whole one-hop reference: in `film_100` split 1, `provenance.json` covers all 292 reference subjects, nested at depth 1. With `reachable`, the extra vehicles get no document of their own, so the JSON source expresses less than the RDF source.
+**Coverage.** In MovieKG, JSON covers the whole one-hop reference: in `film_100` split 1, `provenance.json` covers all 292 reference subjects, nested at depth 1. The Transport mapping writes one document per vehicle of the split reference (`document_per: root_class`), so the extra vehicles of `reachable` get documents too. With documents for the seeds only, the JSON source of `reachable` would state 86–91% of the reference (measured in Vehnem/KGlab `src/experiments/kgi-domains`).
 
 **Reference: one full reference plus per-source expressible gold, no combined references.**
 - Keep one full reference per split, as now.
@@ -101,7 +101,7 @@ Together these keep every document a tree.
 
 Label coverage: in both 1k samples, every object entity has an English `rdfs:label` (966 with `seeds`, 1,225 with `reachable`), so no raw DBpedia IRI is written as a fallback. 74 subjects have no label; their documents have no `label` key.
 
-The builder (#29) still has to support the depth limit and the root-class rule. `build_recursive_json` currently decides per predicate only.
+`build_recursive_json` supports both rules since `425c449` (`max_depth`, `label_entities`); `pyodibel.operations.rdf.json_mapping` reads the mapping file.
 
 ## Unit datatypes and literal matching
 
@@ -150,8 +150,33 @@ Measured with that model (2026-12-14):
 
 The generator could also rewrite the DBpedia datatypes to `xsd:double` in `data.nt`, as MovieKG 1.2.0 did for its currency types. That makes the RDF consistent but does not fix the units or the JSON side. The evaluator rule is needed either way.
 
+## Generated 1k datasets (2026-12-14)
+
+Both variants are built by one command each from `pool.nt` and the mapping, with `resources/text2kgbench/kgi_domain.py` at `425c449`. They are registered as `data/kgi-bench-transport-1k-seeds` and `data/kgi-bench-transport-1k-reachable` (`.odibel/`, version 1). The data files stay out of Git. Each build takes about 6 seconds and is byte-identical on rerun. The four references of each variant are byte-identical to the probes `n250_hops_1_{seeds,reachable}`.
+
+Coverage per split, from `coverage.md`. Shares exclude `rdf:type`, which JSON does not write; including it, JSON states 77% (`seeds`) and 79% (`reachable`) of all reference triples.
+
+| Split | Scope | Reference triples | Vehicles | Vehicle-to-vehicle links | RDF expressible | JSON documents | JSON expressible |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | `seeds` | 3,497 | 250 | 1 | 100% | 250 | 100% |
+| 1 | `seeds` | 3,572 | 250 | 0 | 100% | 250 | 100% |
+| 2 | `seeds` | 3,496 | 250 | 0 | 100% | 250 | 100% |
+| 3 | `seeds` | 3,850 | 250 | 1 | 100% | 247 | 99.8% |
+| 0 | `reachable` | 4,238 | 332 | 119 | 100% | 332 | 100% |
+| 1 | `reachable` | 4,107 | 312 | 82 | 100% | 312 | 100% |
+| 2 | `reachable` | 3,931 | 294 | 65 | 100% | 294 | 100% |
+| 3 | `reachable` | 4,649 | 330 | 121 | 100% | 327 | 99.8% |
+
+Entity overlap: `seeds` 15.5–17.5%, `reachable` 14.9–17.7%. Main-class overlap: `seeds` 4.0%, `reachable` 4.4–7.1%.
+
+What this means for criterion 3 (source parity): with one document per vehicle of the split, both scopes give near-complete parity, so the criterion does not separate them. What separates them are the 387 vehicle-to-vehicle links (criterion 1) and the main-class overlap (criterion 2).
+
+The missing 0.2% in split 3 are three vehicles whose only triple is `rdf:type` (`E131_series__E131-1000_series__1` and two similar `__1` section entities). They get no document.
+
+**Shared local names (#23).** The seed and RDF source of a split share every local name (md5 of the DBpedia IRI), and the RDF sources of two splits share 86–116, as in the Food validation run. An integration system could match entities by IRI suffix. #23 proposes HMAC pseudonyms per source; until then this is a recorded limitation of both datasets.
+
 ## Open
 
-- Implementing the depth limit and the root-class rule in the JSON builder (#29).
+- Pseudonymous source IRIs (#23) before these datasets are used in pilot runs.
 - Implementing the literal rule in KGI-Bench (ScaDS/KGI-Bench#10), and checking its effect on the MovieKG results.
 - Whether the decision-1 pilot runs use KGlab `kglab experiment run`, with one experiment definition per scope.

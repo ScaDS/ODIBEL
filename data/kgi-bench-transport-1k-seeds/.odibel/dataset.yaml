@@ -1,0 +1,61 @@
+odibel: "0.1"
+id: "kgi-bench-transport-1k-seeds"
+title: "KGI-Bench Transport (dbo:MeanOfTransportation) 1k, main-class scope seeds: reference, seed, RDF and JSON sources, expressible gold"
+status: draft
+kind: run-output
+license: "CC-BY-SA-3.0"
+created_at: "2026-12-14T17:13:52Z"
+derived_from:
+  - id: "text2kgbench-webnlg-dbo-rdf"
+    file: "kgi-bench/ont_11_meanoftransportation-en/pool.nt"
+    sha256: "985aa94fd5101c9c4393f4faf9359d323329546d29ca727cc9366177169368a9"
+    note: "English-label pool of the Transport domain. That dataset is not committed to Git yet."
+recipe:
+  script: resources/text2kgbench/kgi_domain.py
+  git_commit: "425c4494a620883f74c86eedb6522dee603803ff"
+  git_dirty: false
+  mapping:
+    file: resources/text2kgbench/json_mappings/meanoftransportation.yaml
+    sha256: "d1d69e3ee875232041d37f9fbaa9e90efb57cfb90d870dc5037d4b68f3724504"
+  command: >-
+    uv run resources/text2kgbench/kgi_domain.py
+    data/text2kgbench-webnlg-dbo-rdf/kgi-bench/ont_11_meanoftransportation-en/pool.nt
+    resources/text2kgbench/json_mappings/meanoftransportation.yaml
+    data/kgi-bench-transport-1k-seeds --scope seeds
+  parameters:
+    main_class: dbo:MeanOfTransportation
+    num_subsets: 4
+    subset_size: 250
+    overlap_ratio: 0.04
+    seed: 42
+    max_hops: 1
+    direction: forward
+    main_class_scope: seeds
+    json_document_per: root_class
+    json_max_nesting_depth: 1
+  started_at: "2026-12-14T17:13:46Z"
+  finished_at: "2026-12-14T17:13:52Z"
+  environment:
+    python: "CPython 3.12.11 (uv)"
+    rdflib: "7.6.0"
+files:
+  entities/master_entities.csv: all dbo:MeanOfTransportation entities of the pool
+  split_N/index/entities.csv: the 250 seed vehicles of split N
+  split_N/kg/reference/: reference graph (data.nt, DBpedia IRIs), cumulative reference (data_agg.nt), verified entities
+  split_N/kg/seed/: shaded seed KG (http://kg.org/resource/{md5})
+  split_N/sources/rdf/: shaded RDF source (http://kg.org/rdf/N/resource/{md5}); meta/expressible.nt is the reference subset it states
+  split_N/sources/json/data/: one JSON document per vehicle of the split reference (250 per split), named md5(DBpedia IRI).json
+  split_N/sources/json/meta/: provenance.json (document, JSON path to DBpedia IRI), verified_links.csv, verified_relation_matches.json, expressible.nt
+  coverage.json: per split, reference size, vehicles, vehicle-to-vehicle links, expressible shares per source; coverage.md as a table
+contract:
+  layout: "as MovieKG: split_N/kg/{reference,seed}, split_N/sources/{rdf,json}"
+  determinism: "Byte-identical on rerun, independent of PYTHONHASHSEED."
+  expressible_gold: "sources/<source>/meta/expressible.nt, in the reference namespace. Recall against it measures what the source can state; recall against kg/reference/data.nt measures the whole reference."
+  json: "No rdf:type, no datatypes. Literal values are rdflib's normalized lexical forms (4.8E1 as xsd:double is written 48.0). Vehicles are always written as labels. Entities two levels down are labels."
+limitations:
+  - "Shared local names (#23): seed and RDF source of a split share every local name (md5 of the DBpedia IRI), and RDF sources of two splits share 86–116. An integration system could match by IRI suffix. Not fixed here; #23 proposes HMAC pseudonyms per source."
+  - "No text source exists for this domain."
+  - "3 vehicles in split 3 have no mapped value (only rdf:type) and get no JSON document."
+  - "DBpedia unit datatypes (dbt:Length, dbt:Area) carry no unit; values of one fact can appear in several units. See docs/kgi-transport-decision.md."
+used_by:
+  - "issue #29 (https://github.com/ScaDS/ODIBEL/issues/29)"

@@ -1,0 +1,14 @@
+odibel: '0.1'
+labels: {}
+versions:
+- version: 1
+  parent: null
+  created: '2026-12-14T18:14:34+01:00'
+  message: Transport 1k, scope reachable, built by kgi_domain.py at 425c449.
+  sha256: d0020d50c808868439cce1baac495cc14c6560c8d526aabb4b3e70fdaf57a2ed
+  files: 1320
+  bytes: 23204730
+  changes:
+    added: 1320
+    removed: 0
+    modified: 0
