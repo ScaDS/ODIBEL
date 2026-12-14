@@ -82,8 +82,76 @@ Record the outcome per criterion, and what would have made the other choice. The
 
 This is the source-expressible gold question of REV-05, applied to the first new domain.
 
+## JSON mapping (2026-12-14)
+
+The mapping is `resources/text2kgbench/json_mappings/meanoftransportation.yaml`. It lists all 58 content predicates of the Transport pool, each with its counts, so the reason for every mode stays next to it.
+
+| Mode | Predicates | Rule |
+| --- | ---: | --- |
+| `value` | 27 | Literal, written as its lexical form. |
+| `nest` | 12 | Entity object of a vehicle, outside the root class, nested at depth 0: `builder`, `manufacturer`, `country`, `assembly`, `owner`, `operator`, `isPartOf`, `powerType`, `engine`, `designCompany`, `launchSite`, `countryOrigin`. |
+| `reference` | 5 | Vehicle to vehicle, always written as a label: `relatedMeanOfTransportation`, `successor`, `class`, `comparable`, `bodyStyle`. |
+| `label` | 14 | Entity-valued but used on nested entities only (companies, places, countries): `headquarter`, `location`, `parentCompany` and others. Written as a label. |
+
+Two rules apply on top of the per-predicate mode:
+- `max_nesting_depth: 1`. Inside a nested object, every entity-valued predicate is written as a label. `country` is a `nest` predicate on vehicles (61% of its uses) and a label inside a nested manufacturer or place.
+- An object in the root class is always written as a label, whatever the mode. This covers, for example, the 286 `isPartOf` and 26 `engine` objects that are vehicles.
+
+Together these keep every document a tree.
+
+Label coverage: in both 1k samples, every object entity has an English `rdfs:label` (966 with `seeds`, 1,225 with `reachable`), so no raw DBpedia IRI is written as a fallback. 74 subjects have no label; their documents have no `label` key.
+
+The builder (#29) still has to support the depth limit and the root-class rule. `build_recursive_json` currently decides per predicate only.
+
+## Unit datatypes and literal matching
+
+**What is in the data.** `length`, `wheelbase`, `diameter` and `areaTotal` mix `xsd:double` with the DBpedia datatypes `Length` and `Area`:
+
+| Pool | `xsd:double` | `dbpedia.org/datatype/Length` or `/Area` |
+| --- | ---: | ---: |
+| `length` | 35,102 | 11,312 |
+| `wheelbase` | 5,776 | 2,287 |
+| `areaTotal` | 2,507 | 6,003 |
+| `diameter` | 153 | 105 |
+
+The DBpedia datatypes carry the infobox value without its unit:
+- `Alfa_Romeo_159 wheelbase "2700"^^dbt:Length` is millimetres.
+- `Opel_Astra… wheelbase "2.517"^^xsd:double` is metres.
+- `Australia length "3860"^^dbt:Length` is kilometres.
+
+One fact can also appear several times in the reference:
+- `Loth_Loriën_(barquentine) length` is `"48"^^dbt:Length`, `"48.0"^^dbt:Length` and `"48.0"^^xsd:double`.
+- `Betim areaTotal` is `"3.460224115408896E8"`, `"3.4285E8"` (`xsd:double`) and `"346"` (`dbt:Area`).
+
+The JSON source carries no datatype at all, so a JSON pipeline sees `"2540"` or `"346"` without knowing the type or the unit.
+
+**How the evaluator compares literals today** (kgpipe_eval pinned by KGI-Bench):
+- `align_triples_by_value_embedding` compares the lexical forms of literals with the same subject and predicate, by cosine similarity of `all-MiniLM-L6-v2` embeddings, with threshold 0.5. The datatype is ignored.
+- Only the best pair per subject and predicate is aligned.
+
+Measured with that model (2026-12-14):
+
+| Generated | Reference | Similarity | Aligned at 0.5 | Should be |
+| --- | --- | ---: | --- | --- |
+| `48` | `48.0` | 0.673 | yes | yes |
+| `48` | `4.8E1` | 0.135 | no | yes |
+| `2540` | `2.54` | 0.211 | no | same quantity in other units |
+| `346` | `3.4285E8` | 0.237 | no | same quantity in other units |
+| `48` | `84` | 0.715 | yes | no |
+| `1995` | `2001` | 0.574 | yes | no |
+| `189.96` | `186.8424` | 0.748 | yes | two source values for one ship |
+
+**Proposed rule (for ScaDS/KGI-Bench#10, REV-04):**
+1. **Numeric values** are compared as numbers, not embeddings. This covers `xsd` numeric types, the DBpedia unit and currency datatypes, and untyped values that parse as numbers (from JSON). They match when equal within a small relative tolerance (configurable; default exact after parsing, so `48` = `48.0` = `4.8E1`).
+2. **Dates and years** are compared as dates (`1995` = `"1995"^^xsd:gYear`), never by embedding.
+3. **No unit conversion.** The DBpedia datatypes do not state the unit, so `2700` mm and `2.517` m stay different values. This is a documented property of the DBpedia data, not something the generator can repair.
+4. **Gold duplicates.** Reference values for the same subject and predicate that are numerically equal (`48`, `48.0`, `48.0`) count as one fact, so a pipeline is not penalized for producing only one of them. Distinct values (`189.96` and `186.8424`) remain separate facts.
+5. **Strings** keep the embedding comparison.
+
+The generator could also rewrite the DBpedia datatypes to `xsd:double` in `data.nt`, as MovieKG 1.2.0 did for its currency types. That makes the RDF consistent but does not fix the units or the JSON side. The evaluator rule is needed either way.
+
 ## Open
 
-- The Transport JSON predicate mapping (OBJECT or LITERAL per predicate).
-- The literal-equivalence rule for DBpedia unit datatypes in KGI-Bench.
+- Implementing the depth limit and the root-class rule in the JSON builder (#29).
+- Implementing the literal rule in KGI-Bench (ScaDS/KGI-Bench#10), and checking its effect on the MovieKG results.
 - Whether the decision-1 pilot runs use KGlab `kglab experiment run`, with one experiment definition per scope.

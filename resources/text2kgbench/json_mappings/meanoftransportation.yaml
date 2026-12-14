@@ -1,0 +1,88 @@
+# JSON source mapping for the Mean of transportation (Transport) domain.
+# Consumed by the Transport JSON source builder (ScaDS/ODIBEL#29); design in docs/kgi-transport-decision.md.
+# Counts: pool = data/text2kgbench-webnlg-dbo-rdf/kgi-bench/ont_11_meanoftransportation-en/pool.nt,
+# 1k = n250_hops_1_{seeds,reachable}, all four splits (measured 2026-12-14). Every content predicate of the pool is listed.
+#
+# Modes:
+#   value      literal; written as its lexical form (JSON keeps no datatype).
+#   nest       entity outside the root class; nested as an object at depth 0 (on the vehicle),
+#              written as its label at depth 1 (inside a nested object). An object in the root
+#              class is always written as its label, whatever the mode.
+#   reference  entity mostly in the root class (vehicle to vehicle); always written as its label,
+#              never nested, so documents stay trees without cycles.
+#   label      entity-valued, but used on nested entities only (companies, places, countries);
+#              written as its label.
+# rdfs:label becomes the key `label`; rdf:type is not written.
+
+schema: odibel.json-mapping/v1
+domain: ont_11_meanoftransportation
+root_class: http://dbpedia.org/ontology/MeanOfTransportation
+document_per: root_class          # one JSON document per root-class entity of the split
+max_nesting_depth: 1
+predicate_namespace: http://dbpedia.org/ontology/
+label_predicate: http://www.w3.org/2000/01/rdf-schema#label
+
+predicates:
+  # nest: entity objects of vehicles, outside the root class
+  builder: {mode: nest}  # 58287 in pool, 680/794 in 1k seeds/reachable; 100% on vehicles; Organisation 35940, Place 11306, City 9189
+  manufacturer: {mode: nest}  # 27829 in pool, 378/508 in 1k seeds/reachable; 100% on vehicles; Organisation 27298, Place 308, City 123
+  country: {mode: nest}  # 42852 in pool, 1422/1433 in 1k seeds/reachable; 61% on vehicles; Country 42044, Place 346, Organisation 341; on nested companies and places it is written as a label (depth 1)
+  assembly: {mode: nest}  # 14396 in pool, 218/311 in 1k seeds/reachable; 100% on vehicles; City 7317, Place 4930, Country 1676
+  owner: {mode: nest}  # 10548 in pool, 143/145 in 1k seeds/reachable; 74% on vehicles; Organisation 9452, City 458, Place 405
+  operator: {mode: nest}  # 8029 in pool, 126/126 in 1k seeds/reachable; 98% on vehicles; Organisation 7802, City 118, Country 53
+  isPartOf: {mode: nest}  # 3556 in pool, 37/39 in 1k seeds/reachable; 65% on vehicles; Organisation 2335, Place 665, MoT 286; 286 objects are vehicles and are written as labels by the root-class rule
+  powerType: {mode: nest}  # 1289 in pool, 24/25 in 1k seeds/reachable; 100% on vehicles; Organisation 1277, City 5, Place 4
+  engine: {mode: nest}  # 703 in pool, 11/13 in 1k seeds/reachable; 100% on vehicles; Organisation 675, MoT 26, Place 1; 26 objects are vehicles and are written as labels by the root-class rule
+  designCompany: {mode: nest}  # 361 in pool, 9/9 in 1k seeds/reachable; 100% on vehicles; Organisation 356, City 2, Place 2
+  launchSite: {mode: nest}  # 277 in pool, 4/6 in 1k seeds/reachable; 100% on vehicles; Organisation 115, Place 99, Airport 47
+  countryOrigin: {mode: nest}  # 122 in pool, 2/4 in 1k seeds/reachable; 100% on vehicles; Country 121, Place 1
+  # reference: vehicle-to-vehicle links (dropped by scope `seeds`, kept by `reachable`)
+  relatedMeanOfTransportation: {mode: reference}  # 10261 in pool, 1/205 in 1k seeds/reachable; 100% on vehicles; MoT 10132, Organisation 126, Country 3
+  successor: {mode: reference}  # 5796 in pool, 19/109 in 1k seeds/reachable; 84% on vehicles; MoT 4807, Organisation 979, Country 7; also used by companies (Organisation objects), written as label there too
+  class: {mode: reference}  # 5313 in pool, 1/71 in 1k seeds/reachable; 100% on vehicles; MoT 5251, Organisation 59, Place 2
+  comparable: {mode: reference}  # 309 in pool, 0/17 in 1k seeds/reachable; 100% on vehicles; MoT 307, Organisation 2
+  bodyStyle: {mode: reference}  # 129 in pool, 0/2 in 1k seeds/reachable; 100% on vehicles; MoT 117, Organisation 10, Place 1
+  # label: entity-valued predicates of nested entities
+  headquarter: {mode: label}  # 7291 in pool, 154/154 in 1k seeds/reachable; 1% on vehicles; City 4419, Place 2545, Country 280
+  location: {mode: label}  # 4564 in pool, 135/135 in 1k seeds/reachable; 1% on vehicles; Place 1849, City 1679, Country 1007
+  parentCompany: {mode: label}  # 2495 in pool, 70/70 in 1k seeds/reachable; 0% on vehicles; Organisation 2485, City 7, Country 2
+  subsidiary: {mode: label}  # 2047 in pool, 26/26 in 1k seeds/reachable; 0% on vehicles; Organisation 2030, City 7, Airport 5
+  language: {mode: label}  # 1842 in pool, 0/0 in 1k seeds/reachable; 0% on vehicles; Language 1801, EthnicGroup 25, Place 8
+  capital: {mode: label}  # 1373 in pool, 18/18 in 1k seeds/reachable; 0% on vehicles; City 924, Place 444, Country 5
+  foundedBy: {mode: label}  # 483 in pool, 9/9 in 1k seeds/reachable; 0% on vehicles; Organisation 381, Country 91, City 7
+  division: {mode: label}  # 382 in pool, 4/4 in 1k seeds/reachable; 0% on vehicles; Organisation 359, City 13, MoT 6
+  ethnicGroup: {mode: label}  # 595 in pool, 0/0 in 1k seeds/reachable; 0% on vehicles; EthnicGroup 590, Language 2, Place 2
+  product: {mode: label}  # 259 in pool, 4/6 in 1k seeds/reachable; 0% on vehicles; MoT 205, Organisation 51, Place 3; used by companies; 205 objects are vehicles
+  city: {mode: label}  # 173 in pool, 1/1 in 1k seeds/reachable; 1% on vehicles; City 94, Place 72, Country 5
+  saint: {mode: label}  # 73 in pool, 0/0 in 1k seeds/reachable; 0% on vehicles; Saint 73
+  keyPerson: {mode: label}  # 40 in pool, 0/0 in 1k seeds/reachable; 0% on vehicles; Organisation 36, MoT 2, City 1
+  anthem: {mode: label}  # 6 in pool, 0/0 in 1k seeds/reachable; 0% on vehicles; Organisation 3, Language 3
+  # value: literals. length, wheelbase, areaTotal and diameter mix xsd:double with the
+  # DBpedia unit datatypes Length/Area; see docs/kgi-transport-decision.md, "Unit datatypes".
+  length: {mode: value}  # 46414 in pool, 665/834 in 1k seeds/reachable; 100% on vehicles; double 35102, Length 11312
+  status: {mode: value}  # 42802 in pool, 553/570 in 1k seeds/reachable; 100% on vehicles; plain 42802
+  shipBeam: {mode: value}  # 34251 in pool, 453/514 in 1k seeds/reachable; 100% on vehicles; double 34251
+  shipLaunch: {mode: value}  # 26827 in pool, 341/341 in 1k seeds/reachable; 100% on vehicles; date 26827
+  topSpeed: {mode: value}  # 24536 in pool, 328/388 in 1k seeds/reachable; 100% on vehicles; double 24536
+  transmission: {mode: value}  # 14286 in pool, 236/383 in 1k seeds/reachable; 100% on vehicles; plain 14286
+  shipDraft: {mode: value}  # 13779 in pool, 179/202 in 1k seeds/reachable; 100% on vehicles; double 13779
+  productionStartYear: {mode: value}  # 12758 in pool, 194/369 in 1k seeds/reachable; 100% on vehicles; gYear 12758
+  productionEndYear: {mode: value}  # 10181 in pool, 147/277 in 1k seeds/reachable; 100% on vehicles; gYear 10181
+  areaTotal: {mode: value}  # 8510 in pool, 720/720 in 1k seeds/reachable; 0% on vehicles; Area 6003, double 2507
+  alternativeName: {mode: value}  # 8255 in pool, 118/220 in 1k seeds/reachable; 100% on vehicles; lang 8255
+  wheelbase: {mode: value}  # 8063 in pool, 136/233 in 1k seeds/reachable; 100% on vehicles; double 5776, Length 2287
+  shipDisplacement: {mode: value}  # 6808 in pool, 68/93 in 1k seeds/reachable; 100% on vehicles; double 6808
+  completionDate: {mode: value}  # 4407 in pool, 50/50 in 1k seeds/reachable; 100% on vehicles; date 4407
+  activeYearsStartDate: {mode: value}  # 1910 in pool, 24/24 in 1k seeds/reachable; 100% on vehicles; date 1910
+  demonym: {mode: value}  # 1516 in pool, 331/331 in 1k seeds/reachable; 0% on vehicles; lang 1516
+  fate: {mode: value}  # 1480 in pool, 196/196 in 1k seeds/reachable; 0% on vehicles; lang 1480
+  cylinderCount: {mode: value}  # 1330 in pool, 23/25 in 1k seeds/reachable; 100% on vehicles; nonNegativeInteger 1330
+  maidenVoyage: {mode: value}  # 1234 in pool, 17/17 in 1k seeds/reachable; 100% on vehicles; date 1234
+  christeningDate: {mode: value}  # 754 in pool, 12/12 in 1k seeds/reachable; 100% on vehicles; date 754
+  totalLaunches: {mode: value}  # 384 in pool, 10/23 in 1k seeds/reachable; 100% on vehicles; nonNegativeInteger 384
+  maidenFlight: {mode: value}  # 339 in pool, 6/27 in 1k seeds/reachable; 100% on vehicles; date 339
+  rocketStages: {mode: value}  # 320 in pool, 9/23 in 1k seeds/reachable; 100% on vehicles; nonNegativeInteger 320
+  finalFlight: {mode: value}  # 300 in pool, 6/26 in 1k seeds/reachable; 100% on vehicles; date 300
+  diameter: {mode: value}  # 258 in pool, 4/17 in 1k seeds/reachable; 99% on vehicles; double 153, Length 105
+  failedLaunches: {mode: value}  # 208 in pool, 5/16 in 1k seeds/reachable; 100% on vehicles; nonNegativeInteger 208
+  leaderTitle: {mode: value}  # 100 in pool, 9/9 in 1k seeds/reachable; 0% on vehicles; lang 100
