@@ -43,6 +43,7 @@ nav:
   - Inventory: inventory.md
   - Datasets: datasets.md
   - KGI-Bench Data: kgi_data.md
+  - KGI-Bench Transport decision: kgi-transport-decision.md
   - MovieKG: moviekg.md
   - MovieKG reproduction: moviekg-reproduction.md
   - rDF2: rdf2.md

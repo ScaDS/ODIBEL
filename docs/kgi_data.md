@@ -206,6 +206,8 @@ The output directory must not already exist. The script prints seed and subgraph
 
 The reachable subgraph of a whole domain is the pool. The variants below are smaller reference graphs drawn from that pool. They are size probes. None of them is a chosen KGI-Bench bundle.
 
+The proposed choice of domain, size and scope, the criteria behind it, and the JSON and reference design are in [KGI-Bench Transport decision](kgi-transport-decision.md) ([#28](https://github.com/ScaDS/ODIBEL/issues/28)).
+
 [`sample_food_en.py`](../resources/text2kgbench/sample_food_en.py) writes one directory per domain under `data/text2kgbench-webnlg-dbo-rdf/kgi-bench/`. Derived domains are Airport, Building, Mean of transportation, Food, and City. Each directory has `pool.nt`, `variants/<name>/`, and `summary.md`. The summary states the class count and the predicate count of the pool once, then the range across the four splits of each variant. Copies of those summaries sit in `data/text2kgbench-webnlg-dbo-rdf/.odibel/`.
 
 ### English labels
