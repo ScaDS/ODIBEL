@@ -3,6 +3,11 @@
 Only predicates present in ``mappings`` are emitted. ``LITERAL`` uses
 ``rdfs:label`` for a URI object. ``OBJECT`` recurses. With ``trace=True`` the
 second return value maps each JSON path to the URI it came from.
+
+``max_depth`` limits nesting: an ``OBJECT`` value is nested only while the
+current depth (0 for the root document) is below it, deeper it is written as
+its label. Entities in ``label_entities`` are always written as their label,
+for example the root class, so a document never nests another root entity.
 """
 
 from __future__ import annotations
@@ -24,6 +29,9 @@ def build_recursive_json(
     visited: Optional[set[str]] = None,
     mappings: Optional[Mapping[str, DirectMappingType]] = None,
     trace: bool = False,
+    max_depth: Optional[int] = None,
+    label_entities: Optional[set[str]] = None,
+    _depth: int = 0,
 ) -> tuple[Optional[JsonDict], Optional[Provenance]]:
     if visited is None:
         visited = set()
@@ -43,8 +51,16 @@ def build_recursive_json(
         if mapping == DirectMappingType.LITERAL:
             values, source = as_literal_values(obj)
             return values, [source] * len(values), [None] * len(values)
+        nestable = (max_depth is None or _depth < max_depth) and not (
+            label_entities is not None and str(obj) in label_entities
+        )
+        if mapping == DirectMappingType.OBJECT and isinstance(obj, (URIRef, BNode)) and not nestable:
+            values, source = as_literal_values(obj)
+            return values, [source] * len(values), [None] * len(values)
         if mapping == DirectMappingType.OBJECT and isinstance(obj, (URIRef, BNode)):
-            nested, child_prov = build_recursive_json(obj, graph, visited, mappings, trace)
+            nested, child_prov = build_recursive_json(
+                obj, graph, visited, mappings, trace, max_depth, label_entities, _depth + 1
+            )
             if nested not in (None, {}, ""):
                 return [nested], [str(obj)], [child_prov if trace else None]
             values, _source = as_literal_values(obj)

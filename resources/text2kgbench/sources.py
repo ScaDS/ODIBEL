@@ -44,9 +44,10 @@ def _load_reference_graph(reference_path: Path) -> Graph:
 
 
 def _entity_types(graph: Graph) -> dict[str, str]:
+    """One type per entity: the alphabetically first, as in ``splits.py``, independent of set order."""
     types: dict[str, str] = {}
     for subject, _, obj in graph.triples((None, RDF.type, None)):
-        types[str(subject)] = str(obj)
+        types[str(subject)] = min(str(obj), types.get(str(subject), str(obj)))
     return types
 
 
@@ -78,7 +79,8 @@ def _serialize_graph(graph: Graph, path: Path, *, overwrite: bool = False) -> No
             raise ValueError(f"output path already exists: {path}")
         path.unlink()
     path.parent.mkdir(parents=True, exist_ok=True)
-    graph.serialize(path, format="nt")
+    lines = sorted(line for line in graph.serialize(format="nt").splitlines() if line.strip())
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def generate_sources_for_split(

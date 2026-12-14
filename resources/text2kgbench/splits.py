@@ -38,10 +38,12 @@ def _subjects_from_triples(triples: list[Triple]) -> set[str]:
 
 
 def _entity_types_from_triples(triples: list[Triple]) -> dict[str, str]:
+    """One type per entity. With several types the alphabetically first is kept, so the choice
+    does not depend on triple order (``sources.py`` applies the same rule)."""
     types: dict[str, str] = {}
     for subject, predicate, obj, is_literal in triples:
         if not is_literal and is_rdf_type_predicate(predicate):
-            types[subject] = obj
+            types[subject] = min(obj, types.get(subject, obj))
     return types
 
 
@@ -125,7 +127,7 @@ def generate_splits_memory(
         ref_dir = _split_reference_dir(out, idx)
         ref_dir.mkdir(parents=True, exist_ok=True)
 
-        _write_entity_list(ref_dir.parent.parent / "index" / "entities.csv", subset)
+        _write_entity_list(ref_dir.parent.parent / "index" / "entities.csv", sorted(subset))
 
         split_triples = filter_reachable_from_entities(
             triples,
@@ -149,7 +151,7 @@ def generate_splits_memory(
 
         _write_triples(ref_dir / "data.nt", split_triples)
         agg_triples = _merge_triples(agg_triples, split_triples)
-        _write_triples(ref_dir / "data_agg.nt", list(agg_triples))
+        _write_triples(ref_dir / "data_agg.nt", sorted(agg_triples))
 
         dataset_name = f"split_{idx}/kg/reference"
         _write_verified_entities(
@@ -243,7 +245,7 @@ def generate_splits_spark(
             ref_dir = _split_reference_dir(out, idx)
             ref_dir.mkdir(parents=True, exist_ok=True)
 
-            _write_entity_list(ref_dir.parent.parent / "index" / "entities.csv", subset)
+            _write_entity_list(ref_dir.parent.parent / "index" / "entities.csv", sorted(subset))
 
             split_rdf = rdf.filter_reachable_from_entities(
                 subset,
