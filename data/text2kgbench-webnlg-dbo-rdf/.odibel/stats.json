@@ -1,0 +1,629 @@
+{
+  "triples_in": 14882,
+  "splits": {
+    "train": 8623,
+    "test": 6259
+  },
+  "unique_triples": 2737,
+  "resolved_mentions": 11724,
+  "unresolved_mentions": 3158,
+  "by_reason": {
+    "subject_missing": 726,
+    "relation_unmapped": 1505,
+    "object_missing": 729,
+    "object_ambiguous": 133,
+    "subject_ambiguous": 65
+  },
+  "subject_match": {
+    "local_name": 11224,
+    "label": 500
+  },
+  "object_match": {
+    "local_name": 8667,
+    "label": 173,
+    "literal": 2807,
+    "string_fallback": 77
+  },
+  "unmapped_relations": [
+    [
+      "ont_3_airport:operatingOrganisation",
+      113
+    ],
+    [
+      "ont_13_food:dishVariation",
+      86
+    ],
+    [
+      "ont_3_airport:cityServed",
+      78
+    ],
+    [
+      "ont_2_musicalwork:precededBy",
+      77
+    ],
+    [
+      "ont_3_airport:elevationAboveTheSeaLevel",
+      74
+    ],
+    [
+      "ont_13_food:mainIngredient",
+      67
+    ],
+    [
+      "ont_3_airport:runwayName",
+      57
+    ],
+    [
+      "ont_18_scientist:professionalField",
+      55
+    ],
+    [
+      "ont_15_sportsteam:fullName",
+      53
+    ],
+    [
+      "ont_4_building:currentTenants",
+      50
+    ],
+    [
+      "ont_14_writtenwork:precededBy",
+      48
+    ],
+    [
+      "ont_5_athlete:youthclub",
+      46
+    ],
+    [
+      "ont_10_comicscharacter:broadcastedBy",
+      42
+    ],
+    [
+      "ont_14_writtenwork:isbnNumber",
+      41
+    ],
+    [
+      "ont_15_sportsteam:champions",
+      35
+    ],
+    [
+      "ont_14_writtenwork:oclcNumber",
+      33
+    ],
+    [
+      "ont_14_writtenwork:issnNumber",
+      28
+    ],
+    [
+      "ont_12_monument:hasToItsSoutheast",
+      25
+    ],
+    [
+      "ont_1_university:wasGivenTheTechnicalCampusStatusBy",
+      25
+    ],
+    [
+      "ont_11_meanoftransportation:buildDate",
+      21
+    ],
+    [
+      "ont_14_writtenwork:LCCN_number",
+      21
+    ],
+    [
+      "ont_16_city:elevationAboveTheSeaLevel",
+      21
+    ],
+    [
+      "ont_12_monument:hasToItsNorth",
+      20
+    ],
+    [
+      "ont_6_politician:inOfficeWhilePresident",
+      19
+    ],
+    [
+      "ont_9_astronaut:selectedByNasa",
+      18
+    ],
+    [
+      "ont_10_comicscharacter:firstAired",
+      17
+    ],
+    [
+      "ont_19_film:broadcastedBy",
+      17
+    ],
+    [
+      "ont_1_university:academicStaffSize",
+      16
+    ],
+    [
+      "ont_6_politician:inOfficeWhilePrimeMinister",
+      15
+    ],
+    [
+      "ont_6_politician:inOfficeWhileVicePresident",
+      14
+    ],
+    [
+      "ont_4_building:addedToTheNationalRegisterOfHistoricPlaces",
+      13
+    ],
+    [
+      "ont_6_politician:inOfficeWhileMonarch",
+      13
+    ],
+    [
+      "ont_9_astronaut:servedAsChiefOfTheAstronautOfficeIn",
+      13
+    ],
+    [
+      "ont_12_monument:hasToItsWest",
+      12
+    ],
+    [
+      "ont_17_artist:professionalField",
+      11
+    ],
+    [
+      "ont_3_airport:runwaySurfaceType",
+      11
+    ],
+    [
+      "ont_15_sportsteam:nickname",
+      11
+    ],
+    [
+      "ont_3_airport:1stRunwaySurfaceType",
+      11
+    ],
+    [
+      "ont_11_meanoftransportation:modelYears",
+      10
+    ],
+    [
+      "ont_12_monument:hasToItsSouthwest",
+      10
+    ],
+    [
+      "ont_4_building:NationalRegisterOfHistoricPlacesReferenceNumber",
+      10
+    ],
+    [
+      "ont_10_comicscharacter:lastAired",
+      9
+    ],
+    [
+      "ont_9_astronaut:dateOfRetirement",
+      9
+    ],
+    [
+      "ont_14_writtenwork:codenCode",
+      8
+    ],
+    [
+      "ont_3_airport:elevationAboveTheSeaLevelInMetres",
+      8
+    ],
+    [
+      "ont_3_airport:3rdRunwaySurfaceType",
+      8
+    ],
+    [
+      "ont_12_monument:dedicatedTo",
+      7
+    ],
+    [
+      "ont_5_athlete:currentclub",
+      7
+    ],
+    [
+      "ont_10_comicscharacter:fullName",
+      6
+    ],
+    [
+      "ont_6_politician:hasDeputy",
+      5
+    ],
+    [
+      "ont_1_university:sportsOffered",
+      5
+    ],
+    [
+      "ont_11_meanoftransportation:totalProduction",
+      4
+    ],
+    [
+      "ont_12_monument:inaugurationDate",
+      4
+    ],
+    [
+      "ont_9_astronaut:backupPilot",
+      4
+    ],
+    [
+      "ont_11_meanoftransportation:site",
+      4
+    ],
+    [
+      "ont_12_monument:nativeName",
+      4
+    ],
+    [
+      "ont_3_airport:2ndRunwaySurfaceType",
+      4
+    ],
+    [
+      "ont_11_meanoftransportation:function",
+      3
+    ],
+    [
+      "ont_16_city:areaOfLand",
+      3
+    ],
+    [
+      "ont_10_comicscharacter:firstAppearanceInFilm",
+      3
+    ],
+    [
+      "ont_11_meanoftransportation:shipClass",
+      3
+    ],
+    [
+      "ont_5_athlete:currentteam",
+      3
+    ],
+    [
+      "ont_9_astronaut:senators",
+      3
+    ],
+    [
+      "ont_14_writtenwork:libraryofCongressClassification",
+      2
+    ],
+    [
+      "ont_17_artist:elevationAboveTheSeaLevel",
+      2
+    ],
+    [
+      "ont_1_university:nickname",
+      2
+    ],
+    [
+      "ont_1_university:hasToItsNortheast",
+      2
+    ],
+    [
+      "ont_1_university:elevationAboveTheSeaLevel",
+      2
+    ],
+    [
+      "ont_3_airport:transportAircraft",
+      2
+    ],
+    [
+      "ont_6_politician:inOfficeWhileGovernor",
+      2
+    ],
+    [
+      "ont_9_astronaut:crewMembers",
+      2
+    ],
+    [
+      "ont_18_scientist:areaOfWater",
+      2
+    ],
+    [
+      "ont_4_building:architecture",
+      2
+    ],
+    [
+      "ont_7_company:elevationAboveTheSeaLevel",
+      2
+    ],
+    [
+      "ont_9_astronaut:partsType",
+      2
+    ],
+    [
+      "ont_9_astronaut:higher",
+      2
+    ],
+    [
+      "ont_4_building:inaugurationDate",
+      1
+    ],
+    [
+      "ont_9_astronaut:awards",
+      1
+    ],
+    [
+      "ont_11_meanoftransportation:shipOrdered",
+      1
+    ],
+    [
+      "ont_1_university:hasToItsNorthwest",
+      1
+    ],
+    [
+      "ont_1_university:hasToItsWest",
+      1
+    ],
+    [
+      "ont_9_astronaut:ribbonAward",
+      1
+    ],
+    [
+      "ont_9_astronaut:gemstone",
+      1
+    ],
+    [
+      "ont_9_astronaut:competeIn",
+      1
+    ]
+  ],
+  "label_match_samples": [
+    {
+      "sub": "BBC",
+      "subject": "http://dbpedia.org/resource/BBC",
+      "obj": "Rona_Fairhead",
+      "object_match": "label"
+    },
+    {
+      "sub": "BBC",
+      "subject": "http://dbpedia.org/resource/BBC",
+      "obj": "Rona_Fairhead",
+      "object_match": "label"
+    },
+    {
+      "sub": "AMC_Matador",
+      "subject": "http://dbpedia.org/resource/AMC_Matador",
+      "obj": "American_Motors",
+      "object_match": "label"
+    },
+    {
+      "sub": "American_Motors",
+      "subject": "http://dbpedia.org/resource/Category:American_Motors",
+      "obj": "Chrysler",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "American_Motors",
+      "subject": "http://dbpedia.org/resource/Category:American_Motors",
+      "obj": "Wheel_Horse",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "AMC_Matador",
+      "subject": "http://dbpedia.org/resource/AMC_Matador",
+      "obj": "American_Motors",
+      "object_match": "label"
+    },
+    {
+      "sub": "Atlas_II",
+      "subject": "http://dbpedia.org/resource/Atlas_II",
+      "obj": "Cape_Canaveral_Air_Force_Station",
+      "object_match": "label"
+    },
+    {
+      "sub": "Atlas_II",
+      "subject": "http://dbpedia.org/resource/Atlas_II",
+      "obj": "Cape_Canaveral_Air_Force_Station",
+      "object_match": "label"
+    },
+    {
+      "sub": "Delta_II",
+      "subject": "http://dbpedia.org/resource/Delta_II",
+      "obj": "Cape_Canaveral_Air_Force_Station",
+      "object_match": "label"
+    },
+    {
+      "sub": "Pontiac",
+      "subject": "http://dbpedia.org/resource/Pontiac",
+      "obj": "Automobile",
+      "object_match": "label"
+    },
+    {
+      "sub": "American_Motors",
+      "subject": "http://dbpedia.org/resource/Category:American_Motors",
+      "obj": "Eagle_(automobile)",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "AMC_Matador",
+      "subject": "http://dbpedia.org/resource/AMC_Matador",
+      "obj": "American_Motors",
+      "object_match": "label"
+    },
+    {
+      "sub": "Spain",
+      "subject": "http://dbpedia.org/resource/Spain",
+      "obj": "Felipe_VI_of_Spain",
+      "object_match": "label"
+    },
+    {
+      "sub": "Spain",
+      "subject": "http://dbpedia.org/resource/Spain",
+      "obj": "Felipe_VI_of_Spain",
+      "object_match": "label"
+    },
+    {
+      "sub": "Spain",
+      "subject": "http://dbpedia.org/resource/Spain",
+      "obj": "Felipe_VI_of_Spain",
+      "object_match": "label"
+    },
+    {
+      "sub": "Spain",
+      "subject": "http://dbpedia.org/resource/Spain",
+      "obj": "Felipe_VI_of_Spain",
+      "object_match": "label"
+    },
+    {
+      "sub": "Bandeja_paisa",
+      "subject": "http://dbpedia.org/resource/Bandeja_paisa",
+      "obj": "Paisa_Region",
+      "object_match": "label"
+    },
+    {
+      "sub": "Bandeja_paisa",
+      "subject": "http://dbpedia.org/resource/Bandeja_paisa",
+      "obj": "Paisa_Region",
+      "object_match": "label"
+    },
+    {
+      "sub": "Bandeja_paisa",
+      "subject": "http://dbpedia.org/resource/Bandeja_paisa",
+      "obj": "Paisa_Region",
+      "object_match": "label"
+    },
+    {
+      "sub": "Bandeja_paisa",
+      "subject": "http://dbpedia.org/resource/Bandeja_paisa",
+      "obj": "Paisa_Region",
+      "object_match": "label"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "\"Bhaji, bajji\"",
+      "object_match": "literal"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Gram_flour",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "\"Bhaji, bajji\"",
+      "object_match": "literal"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Vegetable",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Vegetable",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Karnataka",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Gram_flour",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Karnataka",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Vegetable",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "Karnataka",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    },
+    {
+      "sub": "Bhajji",
+      "subject": "http://dbpedia.org/resource/Bhajji_(disambiguation)",
+      "obj": "India",
+      "object_match": "local_name"
+    }
+  ],
+  "validation_split": null,
+  "triples_by_ontology": {
+    "ont_1_university": 51,
+    "ont_2_musicalwork": 85,
+    "ont_3_airport": 180,
+    "ont_4_building": 217,
+    "ont_5_athlete": 172,
+    "ont_6_politician": 226,
+    "ont_7_company": 74,
+    "ont_8_celestialbody": 155,
+    "ont_9_astronaut": 69,
+    "ont_10_comicscharacter": 42,
+    "ont_11_meanoftransportation": 239,
+    "ont_12_monument": 33,
+    "ont_13_food": 224,
+    "ont_14_writtenwork": 164,
+    "ont_15_sportsteam": 130,
+    "ont_16_city": 218,
+    "ont_17_artist": 274,
+    "ont_18_scientist": 101,
+    "ont_19_film": 83
+  }
+}

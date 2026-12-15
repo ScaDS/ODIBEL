@@ -1,0 +1,72 @@
+odibel: '0.1'
+id: text2kgbench-webnlg-dbo-rdf
+title: Text2KGBench WebNLG acquisition input for KGI-bench generation
+status: draft
+kind: generation-inputs
+license: CC-BY-SA-4.0
+created_at: '2026-12-04T16:53:28+00:00'
+derived_from:
+- id: text2kgbench-v1
+  sha256: 9d78510ff38b3eca72b7539ec67d389293bdc3463608d76bbe438a2e94bdc005
+- id: dbpedia-ontology-2022.12.05
+  file: dbo-snapshots.ttl
+  sha256: 8bc79b505a8037f94facfdeb6134a1ddafca59ba5f2707f2703ae779ae004596
+- id: dbpedia-2022.12.01-selected
+  file: selected.nt.bz2
+  sha256: 113deaa33deab98c28377b250047dec5ef7519a7dfa208445b11bd0ff42e8f72
+recipe:
+  script: resources/text2kgbench/benchmark_rdf.py
+  git_commit: efe60aece9b372f494ebc62f4feb838795ce5913
+  git_dirty: true
+  input: release/dbpedia_webnlg/{train,ground_truth}/*.jsonl
+  rule: 'dbo: link by local name, as align_ontologies.py; dbr: exact resource IRI in the dump, else a
+    unique English rdfs:label'
+  dump: data/dbpedia-2022.12.01-selected/selected.nt.bz2
+  subgraph:
+    script: resources/text2kgbench/ontology_subgraph.py
+    ontology: data/text2kgbench-v1-dbo/ontologies/13_food_ontology.ttl
+    root_class: dbo:Food
+    output: acquisition/dbpedia-subgraph/ont_13_food.nt
+    rule: 'Forward walk from every dbo:Food entity in the dump over the ontology''s linked dbo relations.
+      The written triples are labels, literals, linked types, and edges whose object was also reached.'
+files:
+  acquisition/text2kgbench/triples/ont_<n>_<name>.nt: Text2KGBench source, triples only. One file per
+    DBpedia-WebNLG ontology (19). Subjects are dbr:, predicates are dbo:.
+  acquisition/text2kgbench/mentions.jsonl: Sentences of that source, one benchmark triple per line, with
+    ontology id and resolution.
+  acquisition/text2kgbench/unresolved.jsonl: Mentions that did not become a triple.
+  acquisition/dbpedia-subgraph/ont_<n>_<name>.nt: DBpedia source. Forward reachable subgraph of selected.nt.bz2
+    from every entity of the ontology root class. Derived for Airport, Building, MeanOfTransportation, Food,
+    and City.
+  kgi-bench/ont_<stem>-en/: English-label pool and eighteen split variants (sizes 25, 100, 250; hops 1, 2,
+    unlimited; scope reachable or seeds; 4 subsets, overlap 0.04, seed 42). summary.md holds the ranges.
+    Derived for ont_3_airport, ont_4_building, ont_11_meanoftransportation, ont_13_food, and ont_16_city.
+contract:
+  format: n-triples
+  layout: acquisition/<source>/ is one acquired source. text2kgbench/triples/ holds its triples and
+    mentions.jsonl holds its sentences. dbpedia-subgraph/ont_<n>_<name>.nt is the dump neighborhood of one
+    ontology; Airport, Building, MeanOfTransportation, Food, and City are derived. dbpedia-abstracts/text/<md5>.txt
+    is reserved for English abstracts of the resolved triple subjects and is not derived yet.
+    kgi-bench/ont_<stem>-en/ is the English-label pool and the eighteen split variants for those five.
+  subjects: http://dbpedia.org/resource/
+  predicates: http://dbpedia.org/ontology/
+  splits: train files, and ground_truth files as the test split. No validation split exists.
+  literals: xsd:date, xsd:integer, xsd:decimal, or xsd:string. A unit stays inside the string.
+  string_range: A string-range object that is not a dump resource is kept as xsd:string.
+  graphs: acquisition/text2kgbench/triples/ont_<n>_<name>.nt, one file per ontology. A sentence belongs to
+    one ontology.
+  text_filename: md5 hex of the DBpedia resource IRI, UTF-8, plus .txt
+  abstract_subjects: resolved subject IRIs in acquisition/text2kgbench/mentions.jsonl
+limitations:
+- Name matching only, same as text2kgbench-v1-dbo. Unlinked relations are listed in
+  acquisition/text2kgbench/unresolved.jsonl.
+- 'A relation whose label contains ''/'' emits one triple per linked dbo: part (associatedBand/associatedMusicalArtist).'
+- Resolution uses only IRIs and English labels present in the given dump. No redirects and no remote lookup.
+- WebNLG names come from an older DBpedia. A 2022 resource that was renamed is unresolved.
+- The Wikidata-TekGen track, including its validation split, is not part of this graph.
+- acquisition/dbpedia-subgraph/ is DBpedia dump content under CC-BY-SA-3.0. Each file is the root-class
+  reachable cut, not every entity typed with the ontology's linked classes.
+- kgi-bench/ont_<stem>-en/ keeps @en and @en-* labels only. The eighteen variants are size probes, not a
+  chosen benchmark bundle.
+used_by:
+- resources/text2kgbench
