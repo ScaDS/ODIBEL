@@ -6,7 +6,11 @@ Reads ``split_N/kg/reference/data.nt`` produced by ``splits.py`` and writes:
   - ``split_N/kg/seed/data.nt`` with ``http://kg.org/resource/{md5}`` entities
   - ``split_N/sources/rdf/data.nt`` with split-scoped ``http://kg.org/rdf/N/...`` URIs
 
-Shading follows ``resources/movie-multi-source-kg/generate.py``.
+Shading follows ``resources/movie-multi-source-kg/generate.py``: by default the local name is
+``md5(DBpedia IRI)``, so seed and RDF source share local names (ScaDS/ODIBEL#23). With
+``--iri-salt source`` it is ``md5(<source> + "|" + IRI)``, where ``<source>`` is ``seed`` for every
+seed (seed entities keep one IRI across splits) and ``split_N/sources/rdf`` for the RDF source of
+split N. Each salted graph then gets ``meta/iri_map.tsv`` (shaded IRI, DBpedia IRI) as gold.
 """
 
 from __future__ import annotations
@@ -16,12 +20,31 @@ import os
 import sys
 from pathlib import Path
 
-from rdflib import Graph, OWL, RDF, RDFS
+from rdflib import Graph, OWL, RDF, RDFS, URIRef
 
-from pyodibel.operations.rdf.replacer import shade_reference_graph
+from pyodibel.operations.rdf.replacer import hashed_resource_uri, shade_reference_graph
 
 KG_RESOURCE_NS = "http://kg.org/resource/"
 KG_ONTOLOGY_NS = "http://kg.org/ontology/"
+DBR_NS = "http://dbpedia.org/resource/"
+IRI_SALTS = ("none", "source")
+
+
+def source_salt(iri_salt: str, source: str) -> str | None:
+    """Salt for one shaded graph: ``None`` (unsalted md5) or the source name."""
+    if iri_salt not in IRI_SALTS:
+        raise ValueError(f"iri_salt must be one of {IRI_SALTS}")
+    return None if iri_salt == "none" else source
+
+
+def _write_iri_map(path: Path, reference: Graph, namespace: str, salt: str) -> None:
+    """Shaded IRI -> DBpedia IRI for every resource of the reference, sorted."""
+    iris = {str(t) for t in {*reference.subjects(), *reference.objects()} if isinstance(t, URIRef) and str(t).startswith(DBR_NS)}
+    rows = sorted((hashed_resource_uri(iri, namespace, salt), iri) for iri in iris)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write("shaded_iri\toriginal_iri\n")
+        handle.writelines(f"{a}\t{b}\n" for a, b in rows)
 
 
 def _discover_splits(splits_dir: Path) -> list[tuple[int, Path]]:
@@ -88,8 +111,11 @@ def generate_sources_for_split(
     reference_path: Path,
     *,
     overwrite: bool = False,
+    iri_salt: str = "none",
 ) -> dict[str, int | str]:
     split_dir = reference_path.parent.parent.parent
+    seed_salt = source_salt(iri_salt, "seed")
+    rdf_salt = source_salt(iri_salt, f"split_{split_idx}/sources/rdf")
     seed_root = split_dir / "kg" / "seed"
     rdf_root = split_dir / "sources" / "rdf"
     seed_data = seed_root / "data.nt"
@@ -109,8 +135,11 @@ def generate_sources_for_split(
         reference_graph,
         resource_namespace=KG_RESOURCE_NS,
         ontology_target_ns=KG_ONTOLOGY_NS,
+        salt=seed_salt,
     )
     _serialize_graph(seed_graph, seed_data, overwrite=overwrite)
+    if seed_salt is not None:
+        _write_iri_map(seed_root / "meta" / "iri_map.tsv", reference_graph, KG_RESOURCE_NS, seed_salt)
     _write_verified_entities(
         seed_root / "meta" / "verified_entities.csv",
         seed_graph,
@@ -123,8 +152,11 @@ def generate_sources_for_split(
         reference_graph,
         resource_namespace=rdf_resource_ns,
         ontology_target_ns=rdf_ontology_ns,
+        salt=rdf_salt,
     )
     _serialize_graph(rdf_graph, rdf_data, overwrite=overwrite)
+    if rdf_salt is not None:
+        _write_iri_map(rdf_root / "meta" / "iri_map.tsv", reference_graph, rdf_resource_ns, rdf_salt)
     _write_verified_entities(
         rdf_root / "meta" / "verified_entities.csv",
         rdf_graph,
@@ -149,6 +181,7 @@ def generate_sources(
     *,
     split_ids: list[int] | None = None,
     overwrite: bool = False,
+    iri_salt: str = "none",
 ) -> dict[str, int | str | list]:
     root = Path(splits_dir)
     if not root.is_dir():
@@ -165,12 +198,13 @@ def generate_sources(
     split_stats: list[dict[str, int | str]] = []
     for split_idx, reference_path in discovered:
         split_stats.append(
-            generate_sources_for_split(split_idx, reference_path, overwrite=overwrite)
+            generate_sources_for_split(split_idx, reference_path, overwrite=overwrite, iri_salt=iri_salt)
         )
 
     return {
         "splits_dir": splits_dir,
         "split_count": len(split_stats),
+        "iri_salt": iri_salt,
         "splits": split_stats,
     }
 
@@ -214,6 +248,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Replace existing seed/rdf outputs",
     )
+    parser.add_argument(
+        "--iri-salt",
+        choices=IRI_SALTS,
+        default="none",
+        help="none: local name md5(IRI), shared by all sources (release default). "
+        "source: md5(source name|IRI), different per source, with meta/iri_map.tsv as gold",
+    )
     return parser
 
 
@@ -234,6 +275,7 @@ def main(argv: list[str] | None = None) -> None:
         splits_dir,
         split_ids=args.split_ids,
         overwrite=args.overwrite,
+        iri_salt=args.iri_salt,
     )
     _print_summary(stats)
 

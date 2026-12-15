@@ -96,3 +96,23 @@ class TestReplacer:
             URIRef("http://dbpedia.org/ontology/name"),
             URIRef(hashed_resource_uri("http://dbpedia.org/resource/B")),
         ) in replaced
+
+
+class TestSaltedShading:
+    def test_unsalted_is_md5_of_the_iri(self):
+        import hashlib
+
+        iri = "http://dbpedia.org/resource/Hero"
+        assert hashed_resource_uri(iri) == "http://kg.org/resource/" + hashlib.md5(iri.encode()).hexdigest()
+
+    def test_salt_changes_the_local_name_reproducibly(self):
+        iri = "http://dbpedia.org/resource/Hero"
+        a = hashed_resource_uri(iri, "http://kg.org/rdf/0/resource/", "split_0/sources/rdf")
+        b = hashed_resource_uri(iri, "http://kg.org/resource/", "seed")
+        assert a.rsplit("/", 1)[1] != b.rsplit("/", 1)[1]
+        assert a == hashed_resource_uri(iri, "http://kg.org/rdf/0/resource/", "split_0/sources/rdf")
+
+    def test_shade_reference_graph_passes_the_salt(self):
+        plain = {str(s) for s in shade_reference_graph(_food_graph()).subjects()}
+        salted = {str(s) for s in shade_reference_graph(_food_graph(), salt="seed").subjects()}
+        assert plain.isdisjoint(salted)

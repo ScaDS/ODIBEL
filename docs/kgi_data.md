@@ -261,6 +261,12 @@ uv run resources/text2kgbench/sources.py \
 
 Each split also gets `meta/verified_entities.csv` under `kg/seed/` and `sources/rdf/`.
 
+**Source IRI salt (`--iri-salt`).** The default `none` uses `md5(DBpedia IRI)` as local name, as MovieKG does. Seed and RDF sources then share local names, so a system could match entities by IRI suffix (#23). `--iri-salt source` hashes `<source>|<IRI>` instead:
+- `<source>` is `seed` for every seed, so seed entities keep one IRI across splits;
+- it is `split_N/sources/rdf` for the RDF source of split N.
+
+Local names then differ between sources and between splits. Each salted graph gets `meta/iri_map.tsv` (shaded IRI, DBpedia IRI) as gold. The salt is the source name, so anyone can reproduce the mapping, and a system that knows the scheme and the DBpedia IRIs could recover it. It removes suffix matching, not the information itself. `kgi_domain.py` takes the same option. The released datasets use `none`.
+
 ## Step 5 — One domain variant with JSON source and expressible gold (`kgi_domain.py`)
 
 [`kgi_domain.py`](../resources/text2kgbench/kgi_domain.py) runs steps 3 and 4 in memory on a domain pool (`kgi-bench/ont_<stem>-en/pool.nt`), then adds:

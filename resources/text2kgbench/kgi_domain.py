@@ -42,7 +42,8 @@ from pyodibel.operations.rdf.json_mapping import (
     expressible_triples,
     root_entities,
 )
-from resources.text2kgbench.sources import generate_sources
+from pyodibel.operations.rdf.replacer import hashed_resource_uri
+from resources.text2kgbench.sources import IRI_SALTS, generate_sources, source_salt
 from resources.text2kgbench.splits import generate_splits_memory
 
 DBR = "http://dbpedia.org/resource/"
@@ -124,14 +125,15 @@ def build_json_source(split_dir: Path, reference: Graph, mapping: JsonMapping) -
     }
 
 
-def rdf_expressible(split_dir: Path, split_idx: int, reference: Graph) -> dict:
+def rdf_expressible(split_dir: Path, split_idx: int, reference: Graph, iri_salt: str = "none") -> dict:
     """Map the shaded RDF source back to the reference namespace."""
     resource_ns = f"http://kg.org/rdf/{split_idx}/resource/"
+    salt = source_salt(iri_salt, f"split_{split_idx}/sources/rdf")
     ontology_ns = f"http://kg.org/rdf/{split_idx}/ontology/"
     by_hash = {}
     for term in {*reference.subjects(), *reference.objects()}:
         if isinstance(term, URIRef) and str(term).startswith(DBR):
-            by_hash[resource_ns + hashlib.md5(str(term).encode()).hexdigest()] = term
+            by_hash[hashed_resource_uri(str(term), resource_ns, salt)] = term
 
     def back(term):
         if isinstance(term, URIRef):
@@ -169,7 +171,8 @@ def _markdown(report: dict) -> str:
         "",
         f"Pool `{report['pool']}` (sha256 `{report['pool_sha256'][:12]}…`), root class `{report['root_class']}`, "
         f"scope `{report['scope']}`, subset size {report['subset_size']}, max hops {report['max_hops']}, "
-        f"4 splits, overlap {report['overlap_ratio']}, seed {report['seed']}.",
+        f"4 splits, overlap {report['overlap_ratio']}, seed {report['seed']}"
+        + (f", source IRI salt `{report['iri_salt']}`." if "iri_salt" in report else "."),
         f"JSON mapping `{report['mapping']}` (sha256 `{report['mapping_sha256'][:12]}…`), documents per `{report['document_per']}`.",
         "",
         "Shares exclude `rdf:type`, which the JSON source does not write.",
@@ -193,7 +196,10 @@ def _span(fractions: list[float]) -> str:
     return f"{low:.1%}" if abs(low - high) < 1e-9 else f"{low:.1%}–{high:.1%}"
 
 
-def build(pool: Path, mapping_path: Path, output: Path, *, scope: str, subset_size: int, max_hops: int, seed: int = 42) -> dict:
+def build(
+    pool: Path, mapping_path: Path, output: Path, *, scope: str, subset_size: int, max_hops: int,
+    seed: int = 42, iri_salt: str = "none",
+) -> dict:
     if output.exists():
         raise SystemExit(f"output exists: {output}")
     mapping = JsonMapping.load(mapping_path)
@@ -201,7 +207,7 @@ def build(pool: Path, mapping_path: Path, output: Path, *, scope: str, subset_si
         str(pool), str(output), mapping.root_class,
         subset_size=subset_size, max_hops=max_hops, main_class_scope=scope, seed=seed,
     )
-    generate_sources(str(output))
+    generate_sources(str(output), iri_salt=iri_salt)
     report = {
         "name": output.name,
         "pool": pool.name,
@@ -215,6 +221,7 @@ def build(pool: Path, mapping_path: Path, output: Path, *, scope: str, subset_si
         "max_hops": max_hops,
         "overlap_ratio": 0.04,
         "seed": seed,
+        **({"iri_salt": iri_salt} if iri_salt != "none" else {}),
         "entity_overlap": _span([max(v["pct_left"], v["pct_right"]) for v in stats["subgraph_overlaps"].values()]),
         "main_class_overlap": _span([max(v["pct_left"], v["pct_right"]) for v in stats["subgraph_main_class_overlaps"].values()]),
         "splits": [],
@@ -229,7 +236,7 @@ def build(pool: Path, mapping_path: Path, output: Path, *, scope: str, subset_si
             "root_entities": len(root_entities(reference, mapping.root_class)),
             "root_to_root_links": root_links(reference, mapping.root_class),
             "json": build_json_source(split_dir, reference, mapping),
-            "rdf": rdf_expressible(split_dir, idx, reference),
+            "rdf": rdf_expressible(split_dir, idx, reference, iri_salt),
         })
     (output / "coverage.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     (output / "coverage.md").write_text(_markdown(report), encoding="utf-8")
@@ -244,8 +251,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--scope", choices=("seeds", "reachable"), required=True)
     parser.add_argument("--subset-size", type=int, default=250)
     parser.add_argument("--max-hops", type=int, default=1)
+    parser.add_argument("--iri-salt", choices=IRI_SALTS, default="none",
+                        help="Shading of source IRIs, see sources.py. The release default is none.")
     args = parser.parse_args(argv)
-    report = build(args.pool, args.mapping, args.output, scope=args.scope, subset_size=args.subset_size, max_hops=args.max_hops)
+    report = build(args.pool, args.mapping, args.output, scope=args.scope, subset_size=args.subset_size,
+                   max_hops=args.max_hops, iri_salt=args.iri_salt)
     print(_markdown(report))
 
 

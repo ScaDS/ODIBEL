@@ -15,9 +15,17 @@ if TYPE_CHECKING:
     from kgcore.api.ontology import Ontology
 
 
-def hashed_resource_uri(uri: str, resource_namespace: str = "http://kg.org/resource/") -> str:
-    """Hash a DBpedia resource URI into a shaded kg.org resource URI."""
-    return resource_namespace + hashlib.md5(uri.encode()).hexdigest()
+def hashed_resource_uri(
+    uri: str, resource_namespace: str = "http://kg.org/resource/", salt: str | None = None
+) -> str:
+    """Hash a DBpedia resource URI into a shaded kg.org resource URI.
+
+    Without ``salt`` the local name is ``md5(uri)``, so every graph shaded from the same
+    reference shares local names. With ``salt`` (for example the source name) it is
+    ``md5(salt + "|" + uri)``: still reproducible, but different per salt.
+    """
+    key = uri if salt is None else f"{salt}|{uri}"
+    return resource_namespace + hashlib.md5(key.encode()).hexdigest()
 
 
 def replace_namespace(graph: Graph, namespace: str, equivalent_namespace: str) -> Graph:
@@ -114,6 +122,7 @@ def shade_reference_graph(
     property_source_ns: str | None = "http://dbpedia.org/property/",
     clusters: MatchCluster | None = None,
     copy_labels: bool = True,
+    salt: str | None = None,
 ) -> Graph:
     """
     Shade a DBpedia-rooted reference graph into kg.org namespaces.
@@ -130,7 +139,7 @@ def shade_reference_graph(
 
     shaded = replace_with_func_on_namespace(
         shaded,
-        lambda uri: hashed_resource_uri(uri, resource_namespace),
+        lambda uri: hashed_resource_uri(uri, resource_namespace, salt),
         resource_source_ns,
     )
 

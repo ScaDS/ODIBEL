@@ -173,10 +173,10 @@ What this means for criterion 3 (source parity): with one document per vehicle o
 
 The missing 0.2% in split 3 are three vehicles whose only triple is `rdf:type` (`E131_series__E131-1000_series__1` and two similar `__1` section entities). They get no document.
 
-**Shared local names (#23).** The seed and RDF source of a split share every local name (md5 of the DBpedia IRI), and the RDF sources of two splits share 86–116, as in the Food validation run. An integration system could match entities by IRI suffix. #23 proposes HMAC pseudonyms per source; until then this is a recorded limitation of both datasets.
+**Shared local names (#23).** The seed and RDF source of a split share every local name (md5 of the DBpedia IRI), and the RDF sources of two splits share 86–116, as in the Food validation run. An integration system could match entities by IRI suffix. `--iri-salt source` (`sources.py`, `kgi_domain.py`) hashes the source name with the IRI and removes all shared local names between sources and between RDF splits, with 100% RDF expressible coverage kept. Seed IRIs stay identical across splits. It is an option, not used for these datasets, because it changes every source IRI of a release. #23 also proposes keyed HMAC pseudonyms.
 
 ## Open
 
-- Pseudonymous source IRIs (#23) before these datasets are used in pilot runs.
+- Whether the pilot runs use `--iri-salt source` (#23). Default: not used, so the datasets match the MovieKG convention.
 - Implementing the literal rule in KGI-Bench (ScaDS/KGI-Bench#10), and checking its effect on the MovieKG results.
 - Whether the decision-1 pilot runs use KGlab `kglab experiment run`, with one experiment definition per scope.
