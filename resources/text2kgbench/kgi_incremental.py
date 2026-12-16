@@ -11,6 +11,8 @@ reads a built bundle without changing it and writes a separate build:
   split_0/kg/seed/data.nt                         copy of the built split-0 seed
   split_0/kg/seed/meta/verified_entities.csv      seed entities, four columns
   split_i/sources/rdf/data.nt                     copy of the built RDF source (i >= 1)
+  split_i/sources/json/data/*.json                copy of the built JSON documents (i >= 1); their
+                                                  meta/ (DBpedia identity maps) is evaluation-only and not copied
   split_i/kg/reference/data_agg.nt                cumulative reference of splits 0..i, in the seed's namespace
   split_i/kg/reference/meta/verified_entities.csv entities of that graph, four columns
   split_i/kg/reference/data_agg_eval_noo.nt       data_agg.nt minus the split-0 seed, labels and types kept
@@ -311,6 +313,13 @@ def prepare(bundle: Path, ontology_path: Path, output: Path, kgibench: Path, sub
             target = output / f"split_{i}/sources/rdf/data.nt"
             target.parent.mkdir(parents=True)
             shutil.copyfile(source, target)
+            documents = bundle / f"split_{i}/sources/json/data"
+            if documents.is_dir():
+                copied = output / f"split_{i}/sources/json/data"
+                shutil.copytree(documents, copied)
+                leaked = [f.name for f in sorted(copied.iterdir()) if "dbpedia.org" in f.read_text(encoding="utf-8")]
+                check(not leaked, f"split_{i}: JSON documents contain DBpedia IRIs: {leaked[:3]}")
+                entry["json_documents"] = sum(1 for _ in copied.iterdir())
             subtract(kgibench, ref_dir / "data_agg.nt", seed_out, ref_dir / "data_agg_eval_noo.nt")
             gold = _load(ref_dir / "data_agg_eval_noo.nt")
             _write_nt(ref_dir / "data_agg_eval_noo.nt", gold)  # kgibench writes in rdflib's set order

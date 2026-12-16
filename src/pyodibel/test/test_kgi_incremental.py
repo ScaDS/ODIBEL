@@ -90,6 +90,12 @@ def bundle(tmp_path: Path) -> Path:
         union += lines
         (ref / "data_agg.nt").write_text("\n".join(sorted(set(union))) + "\n")
     generate_sources(str(root))
+    for i in (1, 2, 3):  # kgi_domain.py's JSON source: documents plus an identity map in meta/
+        json_root = root / f"split_{i}/sources/json"
+        (json_root / "data").mkdir(parents=True)
+        (json_root / "data" / f"doc{i}.json").write_text(f'{{"label": "Vehicle {i}", "length": "{i}.5"}}')
+        (json_root / "meta").mkdir()
+        (json_root / "meta" / "provenance.json").write_text(f'{{"doc{i}": {{"$": "{DBR}V{i}"}}}}')
     return root
 
 
@@ -119,6 +125,12 @@ def test_layout_matches_the_movie_preset(bundle, ontology, tmp_path):
         for rel in ("data_agg.nt", "data_agg_eval_noo.nt", "meta/verified_entities.csv", "meta/verified_entities_no_seed.csv", "data"):
             assert (ref / rel).exists(), rel
         assert (out / f"split_{i}/sources/rdf/data.nt").read_bytes() == (bundle / f"split_{i}/sources/rdf/data.nt").read_bytes()
+        documents = sorted((bundle / f"split_{i}/sources/json/data").iterdir())
+        assert documents
+        assert [(f.name, f.read_bytes()) for f in documents] == [
+            (f.name, f.read_bytes()) for f in sorted((out / f"split_{i}/sources/json/data").iterdir())]
+        # The identity maps stay out of the pipeline inputs.
+        assert not (out / f"split_{i}/sources/json/meta").exists()
     assert (out / "prepare.json").is_file()
     # The input bundle is not touched.
     assert not (bundle / "split_1/kg/reference/data_agg_eval_noo.nt").exists()
@@ -208,3 +220,10 @@ def test_kgibench_subtraction_matches_the_stand_in(bundle, ontology, tmp_path):
     for i in (1, 2, 3):
         rel = f"split_{i}/kg/reference/data_agg_eval_noo.nt"
         assert set(_graph(real / rel)) == set(_graph(plain / rel))
+
+
+def test_json_documents_with_dbpedia_iris_are_rejected(bundle, ontology, tmp_path):
+    document = next((bundle / "split_2/sources/json/data").iterdir())
+    document.write_text('{"label": "x", "sameAs": "http://dbpedia.org/resource/X"}')
+    with pytest.raises(PreparationError, match="split_2: JSON documents contain DBpedia IRIs"):
+        prepare(bundle, ontology, tmp_path / "out", Path("unused"), subtract=_subtract_plain)
