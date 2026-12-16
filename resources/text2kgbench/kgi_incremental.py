@@ -11,14 +11,17 @@ reads a built bundle without changing it and writes a separate build:
   split_0/kg/seed/data.nt                         copy of the built split-0 seed
   split_0/kg/seed/meta/verified_entities.csv      seed entities, four columns
   split_i/sources/rdf/data.nt                     copy of the built RDF source (i >= 1)
-  split_i/kg/reference/data_agg.nt                cumulative reference of splits 0..i, shaded like the seed
+  split_i/kg/reference/data_agg.nt                cumulative reference of splits 0..i, in the seed's namespace
   split_i/kg/reference/meta/verified_entities.csv entities of that graph, four columns
   split_i/kg/reference/data_agg_eval_noo.nt       data_agg.nt minus the split-0 seed, labels and types kept
   split_i/kg/reference/meta/verified_entities_no_seed.csv
   prepare.json                                    checks, counts and exclusions
 
-Shading is ``shade_reference_graph`` with the arguments ``sources.py`` uses for the seed, so the
+Shading is ``shade_reference_graph`` with the namespaces ``sources.py`` uses for the seed, so the
 reference and the seed share one namespace (asserted: shading reference split 0 gives the seed).
+The reference is shaded without ``copy_labels``: the ``skos:altLabel`` copy of every label that
+``sources.py`` adds to seed and sources is not part of the reference (MovieKG has none either),
+and no integration result could be scored on it.
 The seed subtraction is KGI-Bench's own ``kgibench prepare subtract --keep-labels --keep-types``
 (the MovieKG 1.2.0 recipe), run from the KGI-Bench checkout given with ``--kgibench``.
 The entity gold without the seed is ``pyodibel data no-seed-entities`` (whole-row difference
@@ -49,7 +52,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from rdflib import OWL, RDF, RDFS, Graph, Literal, URIRef
+from rdflib import OWL, RDF, RDFS, SKOS, Graph, Literal, URIRef
 
 from pyodibel.datasets.mp_mf.eval_gold import NO_SEED_ENTITIES, VERIFIED_ENTITIES, write_no_seed_entities
 from pyodibel.operations.rdf.replacer import shade_reference_graph
@@ -82,6 +85,10 @@ def _write_nt(path: Path, graph: Graph) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = sorted(line for line in graph.serialize(format="nt").splitlines() if line.strip())
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _shade(graph: Graph) -> Graph:
+    return shade_reference_graph(graph, resource_namespace=KG_RESOURCE, ontology_target_ns=KG_ONTOLOGY, copy_labels=False)
 
 
 def _local(uri) -> str:
@@ -265,6 +272,8 @@ def prepare(bundle: Path, ontology_path: Path, output: Path, kgibench: Path, sub
     # The seed is the split-0 reference under the generator's shading: same namespace and mapping.
     shaded_0 = shade_reference_graph(references[0], resource_namespace=KG_RESOURCE, ontology_target_ns=KG_ONTOLOGY)
     check(set(shaded_0) == set(seed), "shading the split-0 reference does not reproduce the split-0 seed")
+    seed_content = {t for t in seed if t[1] != SKOS.altLabel}
+    check(set(_shade(references[0])) == seed_content, "the seed without its label copies is not the shaded reference")
 
     source_ontology = Graph().parse(ontology_path)
     ontology, ontology_report = target_ontology(source_ontology)
@@ -280,7 +289,7 @@ def prepare(bundle: Path, ontology_path: Path, output: Path, kgibench: Path, sub
     report: dict = {
         "bundle": bundle.name,
         "ontology": ontology_report,
-        "seed": {"triples": len(seed), **seed_stats},
+        "seed": {"triples": len(seed), "skos_altLabel_copies": len(seed) - len(seed_content), **seed_stats},
         "splits": [],
     }
     seed_ids = {row.split("\t")[1] for row in seed_rows}
@@ -289,9 +298,9 @@ def prepare(bundle: Path, ontology_path: Path, output: Path, kgibench: Path, sub
         union += references[i]
         built_agg = _load(bundle / f"split_{i}/kg/reference/data_agg.nt")
         check(set(built_agg) == set(union), f"split_{i}: data_agg.nt is not the union of reference splits 0..{i}")
-        shaded = shade_reference_graph(union, resource_namespace=KG_RESOURCE, ontology_target_ns=KG_ONTOLOGY)
+        shaded = _shade(union)
         check(not _iris(shaded, DBR) and not _iris(shaded, DBO), f"split_{i}: DBpedia IRIs left after shading")
-        check(set(seed) <= set(shaded), f"split_{i}: the split-0 seed is not contained in the shaded reference")
+        check(seed_content <= set(shaded), f"split_{i}: the split-0 seed is not contained in the shaded reference")
         ref_dir = output / f"split_{i}/kg/reference"
         _write_nt(ref_dir / "data_agg.nt", shaded)
         rows, stats = entity_rows(shaded)
@@ -317,7 +326,6 @@ def prepare(bundle: Path, ontology_path: Path, output: Path, kgibench: Path, sub
                 "seed_labels_and_types_kept": len(kept_seed),
                 "rdf_type": predicates[str(RDF.type)],
                 "rdfs_label": predicates[str(RDFS.label)],
-                "skos_altLabel": predicates["http://www.w3.org/2004/02/skos/core#altLabel"],
                 "new_facts_pointing_to_seed_entities": sum(1 for _, _, o in new_facts if str(o) in seed_ids),
             }
         report["splits"].append(entry)

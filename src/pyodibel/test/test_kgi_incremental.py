@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from rdflib import Graph, RDF, RDFS, URIRef
+from rdflib import Graph, RDF, RDFS, SKOS, URIRef
 
 from pyodibel.operations.rdf.replacer import hashed_resource_uri
 from resources.text2kgbench.kgi_incremental import PreparationError, prepare, target_ontology
@@ -130,7 +130,10 @@ def test_reference_is_cumulative_and_in_the_seed_namespace(bundle, ontology, tmp
     agg3 = _graph(out / "split_3/kg/reference/data_agg.nt")
     assert not any(str(t).startswith(DBR) or str(t).startswith(DBO) for triple in agg3 for t in triple)
     assert (URIRef(kg("V1")), URIRef(KG + "manufacturer"), URIRef(kg("C0"))) in agg3  # split-1 fact kept in stage 3
-    assert set(_graph(out / "split_0/kg/seed/data.nt")) <= set(agg3)
+    seed = _graph(out / "split_0/kg/seed/data.nt")
+    assert (None, SKOS.altLabel, None) in seed  # sources.py copies labels into the seed ...
+    assert (None, SKOS.altLabel, None) not in agg3  # ... but they are not part of the reference
+    assert {t for t in seed if t[1] != SKOS.altLabel} <= set(agg3)
 
 
 def test_gold_drops_seed_facts_and_keeps_new_facts_on_seed_entities(bundle, ontology, tmp_path):
@@ -142,6 +145,7 @@ def test_gold_drops_seed_facts_and_keeps_new_facts_on_seed_entities(bundle, onto
     assert (URIRef(kg("V2")), made_by, c0) in gold  # new fact pointing to a seed entity
     assert (c0, RDFS.label, None) in gold  # its label stays, so the object can be aligned
     assert (c0, RDF.type, URIRef(KG + "Company")) in gold
+    assert (None, SKOS.altLabel, None) not in gold
 
 
 def test_entity_gold_without_seed(bundle, ontology, tmp_path):
