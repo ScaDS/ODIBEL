@@ -9,13 +9,13 @@ derived_from:
   - id: "kgi-bench-transport-1k-reachable"
     version: 1
     sha256: "d0020d50c808868439cce1baac495cc14c6560c8d526aabb4b3e70fdaf57a2ed"
-    note: "Read only. Seed and RDF sources are byte copies."
+    note: "Read only. Seed, RDF sources and JSON source documents (without meta/) are byte copies."
   - id: "text2kgbench-v1-dbo"
     file: "ontologies/11_meanoftransportation_ontology.ttl"
     sha256: "974566a73841ae0cb38c316bb30a5a3a060a4824a00e6e82311b75b91fe6140d"
 recipe:
   script: resources/text2kgbench/kgi_incremental.py
-  git_commit: "2f0a20580b5c61a554092711242aad968bd1b19f"
+  git_commit: "0e0ef151c7efacf9c8820da2b8b3816b665784f0"
   git_dirty: false
   command: >-
     uv run resources/text2kgbench/kgi_incremental.py
@@ -23,7 +23,7 @@ recipe:
     data/text2kgbench-v1-dbo/ontologies/11_meanoftransportation_ontology.ttl
     data/kgi-bench-transport-1k-reachable-incremental --kgibench ../KGI-Bench
   kgibench:
-    commit: "04f3d2ee8b8b2c210371e949dd0bc3684e06427b"
+    commit: "08c5dfbc987cfcc12f447916eaad8af1eb8b0aac"
     command: "kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types (output re-serialized sorted)"
   environment:
     python: "CPython 3.12.11 (uv)"

@@ -293,7 +293,7 @@ uv run resources/text2kgbench/kgi_incremental.py \
   data/kgi-bench-transport-1k-seeds-incremental --kgibench ../KGI-Bench
 ```
 
-The build contains `ontology.ttl` (the Text2KGBench terms with a DBpedia equivalent, as `kg.org` terms), the split-0 seed and the RDF sources (copies), and per split: a cumulative reference in the seed's namespace, `data_agg_eval_noo.nt` (`kgibench prepare subtract --keep-labels --keep-types` against the seed) and `verified_entities[_no_seed].csv` with four columns. `prepare.json` records the checks, the counts and what was dropped. The reference leaves out the `skos:altLabel` copy of every label that `sources.py` adds to seed and sources, as in MovieKG. It is registered as `kgi-bench-transport-1k-{seeds,reachable}-incremental`, version 2 (version 1 included the copies).
+The build contains `ontology.ttl` (the Text2KGBench terms with a DBpedia equivalent, as `kg.org` terms), the split-0 seed, the RDF sources and the JSON source documents (copies; the JSON `meta/` identity maps are left out), and per split: a cumulative reference in the seed's namespace, `data_agg_eval_noo.nt` (`kgibench prepare subtract --keep-labels --keep-types` against the seed) and `verified_entities[_no_seed].csv` with four columns. `prepare.json` records the checks, the counts and what was dropped. The reference leaves out the `skos:altLabel` copy of every label that `sources.py` adds to seed and sources, as in MovieKG. It is registered as `kgi-bench-transport-1k-{seeds,reachable}-incremental`, version 3 (version 1 included the copies; version 2 had no JSON documents).
 
 ## End-to-end example (ontology 13 — Food)
 

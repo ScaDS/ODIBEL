@@ -24,3 +24,15 @@ versions:
     added: 0
     removed: 0
     modified: 8
+- version: 3
+  parent: 2
+  created: '2026-12-16T15:15:29+01:00'
+  message: Adds the JSON source documents of splits 1-3 (kgi_incremental.py at 0e0ef15); all version 2
+    files unchanged
+  sha256: d81ed8b2c8b8681ae6282fa51b171d0528e11a9cf394a44fada446f8bd764eea
+  files: 768
+  bytes: 10980631
+  changes:
+    added: 747
+    removed: 0
+    modified: 1
