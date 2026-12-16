@@ -12,3 +12,15 @@ versions:
     added: 21
     removed: 0
     modified: 0
+- version: 2
+  parent: 1
+  created: '2026-12-16T13:35:16+01:00'
+  message: Reference without the skos:altLabel copies of the seed (kgi_incremental.py at 2f0a205); version
+    1 included them
+  sha256: 5992d4e25367528b1d6fafa4e16a45dda75d3bb49829f9a266c52bf714306213
+  files: 21
+  bytes: 12469795
+  changes:
+    added: 0
+    removed: 0
+    modified: 8

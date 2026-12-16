@@ -15,7 +15,7 @@ derived_from:
     sha256: "974566a73841ae0cb38c316bb30a5a3a060a4824a00e6e82311b75b91fe6140d"
 recipe:
   script: resources/text2kgbench/kgi_incremental.py
-  git_commit: "05c97c720348e734d8115eaee5f01b98473847a5"
+  git_commit: "2f0a20580b5c61a554092711242aad968bd1b19f"
   git_dirty: false
   command: >-
     uv run resources/text2kgbench/kgi_incremental.py
@@ -32,7 +32,7 @@ files:
   ontology.ttl: "Text2KGBench Transport ontology resolved to http://kg.org/ontology/ (only DBpedia-linked terms; prepare.json lists what was dropped)"
   split_0/kg/seed/: "split-0 seed (copy) and meta/verified_entities.csv"
   split_N/sources/rdf/data.nt: "RDF source of split N >= 1 (copy)"
-  split_N/kg/reference/data_agg.nt: "reference of splits 0..N, shaded like the seed (kg.org namespace, skos:altLabel copies included)"
+  split_N/kg/reference/data_agg.nt: "reference of splits 0..N in the seed's kg.org namespace (without the skos:altLabel copies the seed carries)"
   split_N/kg/reference/data_agg_eval_noo.nt: "data_agg.nt minus the split-0 seed, labels and types kept (N >= 1)"
   split_N/kg/reference/meta/verified_entities.csv: "entities of data_agg.nt: dataset, entity_id, entity_label, entity_type"
   split_N/kg/reference/meta/verified_entities_no_seed.csv: "pyodibel data no-seed-entities: rows not identical to a split-0 row (N >= 1)"
@@ -44,7 +44,7 @@ contract:
   checks: "data_agg.nt of the parent equals the union of reference splits 0..N; shading reference split 0 reproduces the seed; the seed is contained in every shaded reference; no seed content fact is left in the evaluation reference"
 limitations:
   - "Empty data/ directories are created for the KGpipe dataset loader; they hold no files and are not in the checksums."
-  - "skos:altLabel copies of every label are part of seed, sources and reference (about 15% of the evaluation reference). MovieKG has none."
+  - "Seed and RDF sources carry a skos:altLabel copy of every label (sources.py); the reference does not, as in MovieKG. A result that keeps them is penalized for them."
   - "Subjects without rdfs:label (15-74 per split) get no entity row."
   - "The ontology declares no XSD ranges: Text2KGBench literal ranges (number, Date, string) are not DBpedia classes."
   - "Shared local names between seed and RDF source (#23) carry over from the parent."
