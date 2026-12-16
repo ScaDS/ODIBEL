@@ -1,0 +1,53 @@
+odibel: "0.1"
+id: "kgi-bench-transport-1k-seeds-incremental"
+title: "KGI-Bench Transport 1k, scope seeds, prepared for incremental RDF integration and the KGI-Bench movie preset"
+status: draft
+kind: run-output
+license: "CC-BY-SA-3.0"
+created_at: "2026-12-16T12:29:13Z"
+derived_from:
+  - id: "kgi-bench-transport-1k-seeds"
+    version: 1
+    sha256: "8096c4e8285ab031a52c9af75a9ba8f429872d49c1c28a24e2d5fb169360ecf7"
+    note: "Read only. Seed and RDF sources are byte copies."
+  - id: "text2kgbench-v1-dbo"
+    file: "ontologies/11_meanoftransportation_ontology.ttl"
+    sha256: "974566a73841ae0cb38c316bb30a5a3a060a4824a00e6e82311b75b91fe6140d"
+recipe:
+  script: resources/text2kgbench/kgi_incremental.py
+  git_commit: "05c97c720348e734d8115eaee5f01b98473847a5"
+  git_dirty: false
+  command: >-
+    uv run resources/text2kgbench/kgi_incremental.py
+    data/kgi-bench-transport-1k-seeds
+    data/text2kgbench-v1-dbo/ontologies/11_meanoftransportation_ontology.ttl
+    data/kgi-bench-transport-1k-seeds-incremental --kgibench ../KGI-Bench
+  kgibench:
+    commit: "04f3d2ee8b8b2c210371e949dd0bc3684e06427b"
+    command: "kgibench prepare subtract data_agg.nt split_0/kg/seed/data.nt --keep-labels --keep-types (output re-serialized sorted)"
+  environment:
+    python: "CPython 3.12.11 (uv)"
+    rdflib: "7.6.0"
+files:
+  ontology.ttl: "Text2KGBench Transport ontology resolved to http://kg.org/ontology/ (only DBpedia-linked terms; prepare.json lists what was dropped)"
+  split_0/kg/seed/: "split-0 seed (copy) and meta/verified_entities.csv"
+  split_N/sources/rdf/data.nt: "RDF source of split N >= 1 (copy)"
+  split_N/kg/reference/data_agg.nt: "reference of splits 0..N, shaded like the seed (kg.org namespace, skos:altLabel copies included)"
+  split_N/kg/reference/data_agg_eval_noo.nt: "data_agg.nt minus the split-0 seed, labels and types kept (N >= 1)"
+  split_N/kg/reference/meta/verified_entities.csv: "entities of data_agg.nt: dataset, entity_id, entity_label, entity_type"
+  split_N/kg/reference/meta/verified_entities_no_seed.csv: "pyodibel data no-seed-entities: rows not identical to a split-0 row (N >= 1)"
+  prepare.json: "checks passed, counts, exclusions, ontology coverage"
+contract:
+  layout: "as MovieKG 1.2.0 film_1k for the files kgibench evaluate --benchmark movie and kgpipe exec read"
+  determinism: "Byte-identical on rerun."
+  entity_rows: "dataset value 'dataset' in every row; one row per labeled subject; code-point-first label; alphabetically first type, owl:Thing when untyped"
+  checks: "data_agg.nt of the parent equals the union of reference splits 0..N; shading reference split 0 reproduces the seed; the seed is contained in every shaded reference; no seed content fact is left in the evaluation reference"
+limitations:
+  - "Empty data/ directories are created for the KGpipe dataset loader; they hold no files and are not in the checksums."
+  - "skos:altLabel copies of every label are part of seed, sources and reference (about 15% of the evaluation reference). MovieKG has none."
+  - "Subjects without rdfs:label (15-74 per split) get no entity row."
+  - "The ontology declares no XSD ranges: Text2KGBench literal ranges (number, Date, string) are not DBpedia classes."
+  - "Shared local names between seed and RDF source (#23) carry over from the parent."
+used_by:
+  - "issue #29 (https://github.com/ScaDS/ODIBEL/issues/29)"
+  - "Vehnem/KGlab src/experiments/transport-1k-seeds/"

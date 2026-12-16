@@ -284,6 +284,17 @@ uv run resources/text2kgbench/kgi_domain.py \
 
 The output is byte-identical on rerun. The Transport 1k variants and their coverage are described in [the Transport decision record](kgi-transport-decision.md#generated-1k-datasets-2026-12-14).
 
+The reference of a built variant uses DBpedia IRIs, and its entity files have three columns. For incremental RDF integration and the KGI-Bench movie preset, [`kgi_incremental.py`](../resources/text2kgbench/kgi_incremental.py) writes a separate build in the MovieKG layout. It does not change the variant:
+
+```bash
+uv run resources/text2kgbench/kgi_incremental.py \
+  data/kgi-bench-transport-1k-seeds \
+  data/text2kgbench-v1-dbo/ontologies/11_meanoftransportation_ontology.ttl \
+  data/kgi-bench-transport-1k-seeds-incremental --kgibench ../KGI-Bench
+```
+
+The build contains `ontology.ttl` (the Text2KGBench terms with a DBpedia equivalent, as `kg.org` terms), the split-0 seed and the RDF sources (copies), and per split: a cumulative reference shaded like the seed, `data_agg_eval_noo.nt` (`kgibench prepare subtract --keep-labels --keep-types` against the seed) and `verified_entities[_no_seed].csv` with four columns. `prepare.json` records the checks, the counts and what was dropped. It is registered as `kgi-bench-transport-1k-{seeds,reachable}-incremental`, version 1.
+
 ## End-to-end example (ontology 13 — Food)
 
 ```bash

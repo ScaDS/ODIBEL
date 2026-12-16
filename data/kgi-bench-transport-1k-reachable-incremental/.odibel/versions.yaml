@@ -1,0 +1,14 @@
+odibel: '0.1'
+labels: {}
+versions:
+- version: 1
+  parent: null
+  created: '2026-12-16T13:29:14+01:00'
+  message: Transport 1k reachable prepared for incremental RDF integration by kgi_incremental.py
+  sha256: 19bf3b43dea9870e89277ce482665c71433f9932fa0c3551315584881b5f43d6
+  files: 21
+  bytes: 13849076
+  changes:
+    added: 21
+    removed: 0
+    modified: 0

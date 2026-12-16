@@ -1,0 +1,14 @@
+odibel: '0.1'
+labels: {}
+versions:
+- version: 1
+  parent: null
+  created: '2026-12-16T13:29:14+01:00'
+  message: Transport 1k seeds prepared for incremental RDF integration by kgi_incremental.py
+  sha256: c5378de0ec3b111138fcaf478585021f213d161214c469750e1e102fba697d4e
+  files: 21
+  bytes: 11855721
+  changes:
+    added: 21
+    removed: 0
+    modified: 0
